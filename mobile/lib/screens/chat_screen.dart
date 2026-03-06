@@ -13,28 +13,23 @@ final chatMessagesProvider =
 });
 
 final currentLocationProvider = StateProvider<Map<String, double>>(
-  (_) => {'lat': 14.6925, 'lon': -17.4467}, // Dakar par défaut
+  (_) => {'lat': 14.6925, 'lon': -17.4467},
 );
 
 class ChatNotifier extends StateNotifier<List<ChatMessage>> {
-  ChatNotifier() : super([]) {
-    // Message de bienvenue
-    state = [
-      ChatMessage.fromBot(
-        '🌾 Bonjour ! Je suis AgriBot, votre assistant agricole.\n\n'
-        'Je peux vous aider avec :\n'
-        '• Quand semer vos cultures\n'
-        '• Les prévisions météo\n'
-        '• Les conseils d\'irrigation\n'
-        '• La gestion des parasites\n\n'
-        'Posez-moi une question !',
-      ),
-    ];
-  }
+  ChatNotifier()
+      : super([
+          ChatMessage.fromBot(
+            '🌾 Bonjour ! Je suis AgriBot, votre assistant agricole intelligent.\n\n'
+            'Posez-moi n\'importe quelle question sur :\n'
+            '• Quand et comment semer vos cultures\n'
+            '• Les prévisions météo agricoles\n'
+            '• Conseils d\'irrigation et fertilisation\n'
+            '• Gestion des parasites et maladies',
+          ),
+        ]);
 
-  void addMessage(ChatMessage msg) {
-    state = [...state, msg];
-  }
+  void addMessage(ChatMessage msg) => state = [...state, msg];
 
   void replaceLoading(ChatMessage msg) {
     final msgs = [...state];
@@ -43,9 +38,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessage>> {
     state = msgs;
   }
 
-  void clear() {
-    state = [];
-  }
+  void clear() => state = [];
 }
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -85,9 +78,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _sendMessage(String text) async {
     if (text.trim().isEmpty || _isSending) return;
 
-    final notifier = ref.read(chatMessagesProvider.notifier);
-    final lang = ref.read(selectedLanguageProvider);
-    final location = ref.read(currentLocationProvider);
+    final notifier  = ref.read(chatMessagesProvider.notifier);
+    final lang      = ref.read(selectedLanguageProvider);
+    final location  = ref.read(currentLocationProvider);
 
     _textCtrl.clear();
     setState(() => _isSending = true);
@@ -103,13 +96,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         lon: location['lon']!,
         language: lang,
       );
-      final response = result['response'] as String? ?? 'Désolé, pas de réponse.';
-      notifier.replaceLoading(ChatMessage.fromBot(response, weatherData: result['weather']));
-    } catch (e) {
+      final response =
+          result['response'] as String? ?? 'Désolé, aucune réponse.';
+      notifier.replaceLoading(
+          ChatMessage.fromBot(response, weatherData: result['weather']));
+    } catch (_) {
       notifier.replaceLoading(
         ChatMessage.fromError(
-          'Erreur de connexion. Vérifiez que le serveur AgriAI est démarré.\n\n'
-          'Commande: cd backend && python api.py',
+          'Serveur AgriAI non disponible.\n\nDémarre le backend :\ncd backend && python api.py',
         ),
       );
     } finally {
@@ -125,25 +119,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Column(
       children: [
-        // Barre de langue + statut serveur
-        _TopBar(language: language),
+        // ── Status bar ───────────────────────────────────────────────────
+        _StatusBar(language: language),
 
-        // Messages
+        // ── Messages ─────────────────────────────────────────────────────
         Expanded(
           child: messages.isEmpty
-              ? const _EmptyChat()
+              ? const _WelcomeState()
               : ListView.builder(
                   controller: _scrollCtrl,
-                  padding: const EdgeInsets.only(top: 8, bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
                   itemCount: messages.length,
                   itemBuilder: (_, i) => ChatBubble(message: messages[i]),
                 ),
         ),
 
-        // Boutons de suggestion rapide
-        if (messages.length <= 1) _SuggestionChips(onTap: _sendMessage),
+        // ── Suggestions rapides ───────────────────────────────────────────
+        if (messages.length <= 1) _SuggestionRow(onTap: _sendMessage),
 
-        // Zone de saisie
+        // ── Barre de saisie ───────────────────────────────────────────────
         _InputBar(
           controller: _textCtrl,
           isSending: _isSending,
@@ -163,28 +157,65 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
-class _TopBar extends ConsumerWidget {
+// ── Status bar ────────────────────────────────────────────────────────────────
+class _StatusBar extends ConsumerWidget {
   final String language;
-  const _TopBar({required this.language});
+  const _StatusBar({required this.language});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: AppTheme.darkGray,
+      decoration: BoxDecoration(
+        color: AppTheme.surface0,
+        border: Border(
+          bottom: BorderSide(color: AppTheme.surface4, width: 1),
+        ),
+      ),
       child: Row(
         children: [
-          const Icon(Icons.circle, color: Colors.green, size: 10),
+          // Indicateur online
+          Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Color(0xFF4CAF50),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Text(
+            'AgriBot',
+            style: TextStyle(
+              color: AppTheme.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(width: 6),
-          Text(
-            'AgriBot — ${language == 'fr' ? 'Français' : language == 'wo' ? 'Wolof' : 'English'}',
-            style: const TextStyle(color: Colors.grey, fontSize: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppTheme.surface3,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              language.toUpperCase(),
+              style: const TextStyle(
+                color: AppTheme.gold,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+            ),
           ),
           const Spacer(),
+          // Clear button
           IconButton(
-            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.grey),
+            icon: const Icon(Icons.delete_sweep_rounded, size: 18, color: Colors.grey),
             onPressed: () => ref.read(chatMessagesProvider.notifier).clear(),
-            tooltip: 'Effacer',
+            tooltip: 'Effacer l\'historique',
+            visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
           ),
@@ -194,40 +225,114 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
-class _SuggestionChips extends StatelessWidget {
-  final Function(String) onTap;
-  const _SuggestionChips({required this.onTap});
-
-  static const _suggestions = [
-    'Quand semer le mil ?',
-    'Météo cette semaine',
-    'Comment irriguer ?',
-    'Cultures recommandées',
-  ];
+// ── Welcome state ─────────────────────────────────────────────────────────────
+class _WelcomeState extends StatelessWidget {
+  const _WelcomeState();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: _suggestions.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) => ActionChip(
-          label: Text(
-            _suggestions[i],
-            style: const TextStyle(color: AppTheme.gold, fontSize: 12),
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              gradient: AppTheme.goldGradient,
+              shape: BoxShape.circle,
+              boxShadow: AppTheme.goldGlow,
+            ),
+            child: const Center(
+              child: Text('🌾', style: TextStyle(fontSize: 36)),
+            ),
           ),
-          backgroundColor: AppTheme.darkGray,
-          side: const BorderSide(color: AppTheme.gold, width: 0.8),
-          onPressed: () => onTap(_suggestions[i]),
-        ),
+          const SizedBox(height: 16),
+          ShaderMask(
+            shaderCallback: (b) => AppTheme.goldHorizontal.createShader(b),
+            child: const Text(
+              'AgriBot',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Assistant Agricole Intelligent',
+            style: TextStyle(color: Colors.grey, fontSize: 13),
+          ),
+        ],
       ),
     );
   }
 }
 
+// ── Suggestions rapides ───────────────────────────────────────────────────────
+class _SuggestionRow extends StatelessWidget {
+  final Function(String) onTap;
+  const _SuggestionRow({required this.onTap});
+
+  static const _suggestions = [
+    ('🌾', 'Quand semer le mil ?'),
+    ('🌦️', 'Météo cette semaine'),
+    ('💧', 'Comment irriguer ?'),
+    ('🌱', 'Cultures recommandées'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: AppTheme.surface0,
+        border: Border(
+          top: BorderSide(color: AppTheme.surface4, width: 1),
+        ),
+      ),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        itemCount: _suggestions.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final (emoji, text) = _suggestions[i];
+          return GestureDetector(
+            onTap: () => onTap(text),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.surface3,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppTheme.gold.withOpacity(0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(emoji, style: const TextStyle(fontSize: 13)),
+                  const SizedBox(width: 6),
+                  Text(
+                    text,
+                    style: const TextStyle(
+                      color: AppTheme.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ── Input bar ─────────────────────────────────────────────────────────────────
 class _InputBar extends StatelessWidget {
   final TextEditingController controller;
   final bool isSending;
@@ -243,78 +348,129 @@ class _InputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-      color: AppTheme.darkGray,
+      padding: EdgeInsets.fromLTRB(12, 10, 12, bottom + 80),
+      decoration: BoxDecoration(
+        color: AppTheme.surface1,
+        border: Border(
+          top: BorderSide(color: AppTheme.surface4, width: 1),
+        ),
+      ),
       child: Row(
         children: [
-          // Bouton voix (TTS)
-          IconButton(
-            icon: const Icon(Icons.volume_up, color: AppTheme.gold),
+          // TTS button
+          _IconBtn(
+            icon: Icons.volume_up_rounded,
             onPressed: onTts,
             tooltip: 'Lire la réponse',
           ),
-          // Champ de texte
+          const SizedBox(width: 8),
+          // Text field
           Expanded(
-            child: TextField(
-              controller: controller,
-              style: const TextStyle(color: AppTheme.white),
-              maxLines: 3,
-              minLines: 1,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => onSend(),
-              decoration: const InputDecoration(
-                hintText: 'Posez votre question...',
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppTheme.surface3,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: AppTheme.gold.withOpacity(0.2)),
+              ),
+              child: TextField(
+                controller: controller,
+                style: const TextStyle(color: AppTheme.white, fontSize: 14),
+                maxLines: 4,
+                minLines: 1,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => onSend(),
+                decoration: const InputDecoration(
+                  hintText: 'Posez votre question…',
+                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                ),
               ),
             ),
           ),
           const SizedBox(width: 8),
-          // Bouton envoyer
+          // Send button
           isSending
               ? const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: CircularProgressIndicator(
-                    color: AppTheme.gold,
-                    strokeWidth: 2,
+                  width: 44,
+                  height: 44,
+                  child: Padding(
+                    padding: EdgeInsets.all(10),
+                    child: CircularProgressIndicator(
+                      color: AppTheme.gold,
+                      strokeWidth: 2.5,
+                    ),
                   ),
                 )
-              : IconButton(
-                  icon: const Icon(Icons.send, color: AppTheme.gold),
-                  onPressed: onSend,
-                  tooltip: 'Envoyer',
-                ),
+              : _SendBtn(onPressed: onSend),
         ],
       ),
     );
   }
 }
 
-class _EmptyChat extends StatelessWidget {
-  const _EmptyChat();
+class _IconBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onPressed;
+  final String tooltip;
+
+  const _IconBtn({
+    required this.icon,
+    required this.onPressed,
+    required this.tooltip,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('🌾', style: TextStyle(fontSize: 48)),
-          SizedBox(height: 12),
-          Text(
-            'AgriBot',
-            style: TextStyle(
-              color: AppTheme.gold,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppTheme.surface3,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppTheme.gold.withOpacity(0.2)),
+          ),
+          child: Icon(icon, color: AppTheme.gold, size: 20),
+        ),
+      ),
+    );
+  }
+}
+
+class _SendBtn extends StatelessWidget {
+  final VoidCallback onPressed;
+  const _SendBtn({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          gradient: AppTheme.goldGradient,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.gold.withOpacity(0.4),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
             ),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'Assistant Agricole',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
+          ],
+        ),
+        child: const Icon(Icons.send_rounded, color: AppTheme.black, size: 18),
       ),
     );
   }
