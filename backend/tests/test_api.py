@@ -3,8 +3,7 @@ Tests de l'API FastAPI AgriAI.
 Lance avec: cd backend && pytest tests/ -v
 """
 
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 
 class TestRoot:

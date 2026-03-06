@@ -165,10 +165,9 @@ Données météo actuelles :
 def recommend(city: str):
     """Donne des recommandations de cultures basées sur la météo"""
     # Récupérer la météo
-    weather_url = f"/weather/{city}"
     try:
         weather = get_weather(city)
-    except:
+    except HTTPException:
         raise HTTPException(status_code=404, detail="Ville non trouvée")
     
     temp = weather.get("temperature", 20)

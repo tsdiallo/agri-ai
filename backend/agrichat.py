@@ -6,7 +6,6 @@ Développé par Sadou avec Megumin 💥
 
 from ollama import Client
 import requests
-import json
 
 # Configuration
 OLLAMA_HOST = "http://localhost:11434"

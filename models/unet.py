@@ -4,11 +4,11 @@ Segmentation d'images satellites Sentinel-2
 """
 
 import numpy as np
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 import os
 
 
-def build_unet(input_shape: Tuple[int, int, int] = (256, 256, 3)) -> "tf.keras.Model":
+def build_unet(input_shape: Tuple[int, int, int] = (256, 256, 3)) -> Any:
     """
     Construit le modèle U-Net pour segmentation de nuages.
 
@@ -26,7 +26,7 @@ def build_unet(input_shape: Tuple[int, int, int] = (256, 256, 3)) -> "tf.keras.M
     """
     try:
         import tensorflow as tf
-        from tensorflow.keras import layers, Model
+        from tensorflow.keras import layers
     except ImportError:
         raise ImportError(
             "TensorFlow requis: pip install tensorflow\n"
@@ -255,7 +255,7 @@ def train_model(
     epochs: int = 50,
     batch_size: int = 8,
     save_path: str = "models/unet_weights.h5",
-) -> "tf.keras.callbacks.History":
+) -> Any:
     """
     Entraîne le modèle U-Net.
 
