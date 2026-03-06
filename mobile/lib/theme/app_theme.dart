@@ -104,7 +104,7 @@ class AppTheme {
           elevation: 0,
           type: BottomNavigationBarType.fixed,
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: surface1,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
