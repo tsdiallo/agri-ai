@@ -117,20 +117,41 @@ agri-ai/
 ├── README.md              # Ce fichier
 ├── GETTING_STARTED.md    # Guide de démarrage
 ├── DEPLOY.md            # Guide de déploiement
+├── MOBILE_SETUP.md      # Guide iOS & Android ← NOUVEAU
 ├── backend/
 │   ├── api.py           # API FastAPI
 │   ├── agrichat.py     # Chatbot CLI
-│   └── requirements.txt
+│   ├── requirements.txt
+│   ├── requirements_dev.txt # Dev/test
+│   └── tests/           # Tests pytest
+│       ├── test_api.py
+│       ├── test_weather.py
+│       └── test_unet.py
 ├── data/
 │   ├── collect_weather.py    # Collecte météo
 │   ├── free-data-sources.md # Sources données
 │   └── pipeline-usage.md    # Pipeline données
 ├── models/
-│   └── unet.md         # Spécifications U-Net
-├── ui/
-│   └── map-chat-interface.md # Interface
-└── docs/
-    └── features/       # Features détaillées
+│   ├── unet.md         # Spécifications U-Net
+│   └── unet.py         # Implémentation U-Net ← NOUVEAU
+├── mobile/              # App Flutter iOS & Android ← NOUVEAU
+│   ├── lib/
+│   │   ├── main.dart
+│   │   ├── theme/
+│   │   ├── models/
+│   │   ├── services/
+│   │   ├── screens/
+│   │   └── widgets/
+│   ├── test/
+│   ├── integration_test/
+│   ├── setup.sh         # macOS/Linux
+│   └── setup.bat        # Windows
+├── .github/
+│   └── workflows/       # CI/CD GitHub Actions ← NOUVEAU
+│       ├── backend_ci.yml
+│       └── flutter_ci.yml
+└── ui/
+    └── map-chat-interface.md # Spécifications UI
 ```
 
 ---
