@@ -6,6 +6,7 @@ import '../services/tts_service.dart';
 import '../widgets/chat_bubble.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart';
+import 'map_screen.dart' show chatCityProvider;
 
 final chatMessagesProvider =
     StateNotifierProvider<ChatNotifier, List<ChatMessage>>((ref) {
@@ -54,6 +55,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final TtsService _tts = TtsService();
   final ApiService _api = ApiService();
   bool _isSending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pré-remplir depuis le bouton "Demander conseil" de MapScreen
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final city = ref.read(chatCityProvider);
+      if (city != null && city.isNotEmpty) {
+        _textCtrl.text = 'Conseils agricoles pour $city';
+        ref.read(chatCityProvider.notifier).state = null;
+      }
+    });
+  }
 
   @override
   void dispose() {

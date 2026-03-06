@@ -25,10 +25,12 @@ void main() {
     });
 
     test('setBaseUrl modifie l\'URL', () {
+      const originalUrl = 'http://127.0.0.1:8000';
       ApiService.setBaseUrl('http://192.168.1.100:8000');
       expect(ApiService.baseUrl, 'http://192.168.1.100:8000');
-      // Reset
-      ApiService.setBaseUrl('http://10.0.2.2:8000');
+      // Reset vers la valeur par défaut iOS Simulator
+      ApiService.setBaseUrl(originalUrl);
+      expect(ApiService.baseUrl, originalUrl);
     });
   });
 
