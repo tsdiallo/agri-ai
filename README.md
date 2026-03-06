@@ -1,260 +1,341 @@
-# 🌾 AgriAI - Assistant Vocal pour Farmers
+# 🌾 AgriAI — Assistant Agricole pour l'Afrique de l'Ouest
 
-> **L'IA agricole accessible à tous les farmers d'Afrique de l'Ouest**
+> **L'IA agricole accessible à tous les farmers — iOS, Android, et Web**
+
+---
+
+## 📋 Table des matières
+
+- [Le Problème](#-le-problème)
+- [Notre Solution](#-notre-solution)
+- [Démarrage rapide](#-démarrage-rapide)
+- [App Mobile](#-app-mobile-ios--android)
+- [Backend API](#-backend-api)
+- [Tests](#-tests)
+- [Structure du projet](#-structure-du-projet)
+- [API Endpoints](#-api-endpoints)
+- [Architecture](#-architecture)
+- [Guides détaillés](#-guides-détaillés)
+- [Contribuer](#-contribuer)
 
 ---
 
 ## 🎯 Le Problème
 
 - La plupart des farmers au Sénégal sont **analphabètes**
-- Ils ont besoin de **conseils pratiques** en wolof
-- Ils n'ont pas accès à des informations sur la météo, les semis, les récoltes
+- Ils ont besoin de **conseils pratiques** en wolof et français
+- Ils n'ont pas accès aux informations météo, semis, récoltes
 
 ## 💡 Notre Solution
 
-Un **assistant vocal** qui :
-- ✅ Donne des conseils en **voix** (français + wolof)
-- ✅ Dit **quand semer**, **quoi cultiver**, **comment**
-- ✅ Envoie des **alertes** (pluie, chaleur, parasites)
-- ✅ Donne une **todo list** quotidienne
-- ✅ Fonctionne **sans internet** (offline)
+Une **app mobile + assistant vocal** qui :
+- ✅ Carte interactive avec **météo en temps réel** pour 7 villes
+- ✅ Chatbot **AgriBot** (français / wolof / anglais) avec voix
+- ✅ **Recommandations de cultures** selon la météo
+- ✅ **Alertes** pluie, canicule, parasites
+- ✅ **Calendrier agricole** (mil, arachide, sorgho, riz, maïs)
 
 ---
 
-## 💰 Abonnement
+## 🚀 Démarrage rapide
 
-| Plan | Prix |
-|------|------|
-| **Farmer** | **5000 XOF/mois** |
+> Vous avez besoin de **2 terminaux** ouverts en même temps.
 
-**Tout est inclus :**
-- Conseils quotidiens (voix + texte)
-- Alertes météo
-- Todo list
-- Prédictions semis/récolte
-- Support par voix
-
----
-
-## 🎨 Design Premium
-
-| Couleur | Usage |
-|---------|-------|
-| Noir `#0A0A0A` | Fond principal |
-| Blanc `#FFFFFF` | Texte |
-| Or `#D4AF37` | Accents, boutons |
-
-**Sobre, moderne, élégant** ✨
-
----
-
-## 🎙️ Fonctionnalités
-
-### 1. Assistant Vocal
-- **Voix** : Français + Wolof
-- **Texte** : Optionnel
-- **Offline** : Fonctionne sans internet
-
-### 2. Prédictions Agricoles
-- **Quand semer** : Date optimale
-- **Quelle semence** : Mil, sorgho, arachide
-- **Quel engrais** : Quantité selon sol
-- **Risques** : Maladies, sécheresse
-
-### 3. Todo List Quotidienne
-```
-✅ AUJOURD'HUI:
-1. Préparer le terrain
-2. Acheter semences
-3. Arroser
-
-⚠️ SURVEILLER:
-- Pluie demain
-```
-
-### 4. Alertes Automatiques
-| Alerte | Action |
-|--------|--------|
-| 🌧️ Pluie | Reporter semis |
-| 🔥 Canicule | Arroser |
-| 🦟 Parasites | Traiter |
-
----
-
-## 🏗️ Architecture Technique
-
-```
-                    FARMER
-                        │
-           ┌──────────┴──────────┐
-           │   WHATSAPP / APPEL   │
-           └──────────┬────────────┘
-                        │
-                        ▼
-┌─────────────────────────────────────────┐
-│            FASTAPI BACKEND                │
-│  ┌─────────────┐  ┌────────────────┐  │
-│  │  OLLAMA     │  │   TTS (Coqui)  │  │
-│  │  (Chat)     │  │   (Voix)       │  │
-│  └─────────────┘  └────────────────┘  │
-│  ┌─────────────┐  ┌────────────────┐  │
-│  │  PRÉDICTIONS│  │  TODO LISTS   │  │
-│  └─────────────┘  └────────────────┘  │
-└────────────────┬────────────────────────┘
-                 │
-    ┌────────────┼────────────┐
-    ▼            ▼            ▼
-OPEN-METEO   COPERNICUS   FAO/ISRIC
-(Météo)      (Satellites)  (Sols)
-```
-
----
-
-## 📁 Structure du Projet
-
-```
-agri-ai/
-├── README.md              # Ce fichier
-├── GETTING_STARTED.md    # Guide de démarrage
-├── DEPLOY.md            # Guide de déploiement
-├── MOBILE_SETUP.md      # Guide iOS & Android ← NOUVEAU
-├── backend/
-│   ├── api.py           # API FastAPI
-│   ├── agrichat.py     # Chatbot CLI
-│   ├── requirements.txt
-│   ├── requirements_dev.txt # Dev/test
-│   └── tests/           # Tests pytest
-│       ├── test_api.py
-│       ├── test_weather.py
-│       └── test_unet.py
-├── data/
-│   ├── collect_weather.py    # Collecte météo
-│   ├── free-data-sources.md # Sources données
-│   └── pipeline-usage.md    # Pipeline données
-├── models/
-│   ├── unet.md         # Spécifications U-Net
-│   └── unet.py         # Implémentation U-Net ← NOUVEAU
-├── mobile/              # App Flutter iOS & Android ← NOUVEAU
-│   ├── lib/
-│   │   ├── main.dart
-│   │   ├── theme/
-│   │   ├── models/
-│   │   ├── services/
-│   │   ├── screens/
-│   │   └── widgets/
-│   ├── test/
-│   ├── integration_test/
-│   ├── setup.sh         # macOS/Linux
-│   └── setup.bat        # Windows
-├── .github/
-│   └── workflows/       # CI/CD GitHub Actions ← NOUVEAU
-│       ├── backend_ci.yml
-│       └── flutter_ci.yml
-└── ui/
-    └── map-chat-interface.md # Spécifications UI
-```
-
----
-
-## 🚀 Installation
-
-### Prérequis
-
-| Logiciel | Version |
-|----------|---------|
-| Python | 3.10+ |
-| Ollama | Dernière version |
-| Git | 2.x |
-
-### Étape 1: Cloner le projet
+### Terminal A — Lancer le Backend
 
 ```bash
 git clone https://github.com/tsdiallo/agri-ai.git
-cd agri-ai
-```
+cd agri-ai/backend
 
-### Étape 2: Installer Ollama
+# Environnement virtuel Python
+python3 -m venv venv
+source venv/bin/activate          # macOS/Linux
+# venv\Scripts\activate           # Windows
 
-```bash
-# macOS / Linux
-curl -fsSL https://ollama.com/install.sh | sh
-
-# Télécharger le modèle
-ollama pull llama3.2
-```
-
-### Étape 3: Installer les dépendances
-
-```bash
-cd backend
+# Installer les dépendances
 pip install -r requirements.txt
-```
 
-### Étape 4: Lancer l'API
+# Télécharger le modèle IA (une seule fois, ~2 Go)
+ollama pull llama3.2
 
-```bash
+# Lancer l'API
 python api.py
+# → API disponible sur http://127.0.0.1:8000
 ```
 
-L'API sera disponible sur `http://localhost:8000`
+Tester que le backend fonctionne :
+```bash
+curl http://127.0.0.1:8000/
+# {"message":"AgriAI API - Welcome!","version":"1.0.0"}
 
-### Étape 5: Tester le chatbot
+curl http://127.0.0.1:8000/weather/dakar
+# {"city":"dakar","temperature":28.5,...}
+```
+
+### Terminal B — Lancer l'App Mobile
 
 ```bash
-# CLI
-python agrichat.py
+cd agri-ai/mobile
 
-# Ou via API
-curl -X POST http://localhost:8000/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Quand semer le mil?"}'
+# macOS/Linux — configure iOS + Android (première fois)
+chmod +x setup.sh && ./setup.sh
+
+# Windows
+setup.bat
+
+# Installer les pods iOS
+cd ios && pod install && cd ..
+
+# Lancer sur iOS Simulator (macOS)
+flutter run
+
+# Lancer sur Android Emulator (Windows ou macOS)
+flutter run -d android
 ```
 
 ---
 
-## 📡 API Endpoints
+## 📱 App Mobile (iOS & Android)
+
+### Fonctionnalités
+
+| Écran | Description |
+|-------|-------------|
+| 🗺️ **Carte** | Carte OpenStreetMap avec marqueurs météo animés pour 7 villes |
+| 💬 **AgriBot** | Chat IA avec synthèse vocale, suggestions rapides |
+| 🌱 **Cultures** | Recommandations + calendrier agricole selon la météo |
+
+### Ouvrir dans Xcode (iOS)
+
+```bash
+cd mobile
+open ios/Runner.xcworkspace
+# Sélectionner iPhone Simulator → ▶️ Run
+```
+
+### Ouvrir dans Android Studio (Android)
+
+```
+File → Open → sélectionner le dossier agri-ai/mobile/
+Attendre la sync Gradle → ▶️ Run
+```
+
+### URL Backend selon la plateforme
+
+Modifier `mobile/lib/services/api_service.dart` :
+
+```dart
+// iOS Simulator (défaut)
+static String _baseUrl = 'http://127.0.0.1:8000';
+
+// Android Emulator
+static String _baseUrl = 'http://10.0.2.2:8000';
+
+// Appareil physique (remplacer par votre IP LAN)
+static String _baseUrl = 'http://192.168.1.100:8000';
+```
+
+---
+
+## 🔧 Backend API
+
+### Prérequis
+
+| Outil | Version | Installation |
+|-------|---------|--------------|
+| Python | 3.10+ | [python.org](https://python.org) |
+| Ollama | Dernière | [ollama.com](https://ollama.com/download) |
+| Git | 2.x | [git-scm.com](https://git-scm.com) |
+
+### Endpoints
 
 | Endpoint | Méthode | Description |
 |----------|---------|-------------|
-| `/` | GET | Welcome |
-| `/health` | GET | Status |
-| `/weather/{city}` | GET | Météo |
-| `/chat` | POST | Chatbot |
-| `/recommend/{city}` | GET | Recommandations |
-| `/predict/{lat}/{lon}` | GET | Prédictions |
+| `/` | GET | Bienvenue |
+| `/health` | GET | Statut serveur + Ollama |
+| `/weather/{city}` | GET | Météo en temps réel |
+| `/chat` | POST | Chatbot IA agricole |
+| `/recommend/{city}` | GET | Recommandations de cultures |
 
----
+### Villes supportées
 
-## 🔧 Configuration
+`dakar` · `bamako` · `abidjan` · `ouagadougou` · `niamey` · `thies` · `saint-louis`
 
-### Variables d'environnement
+### Exemple d'appel API
 
 ```bash
-# .env
-OLLAMA_HOST=http://localhost:11434
-DATABASE_URL=postgresql://user:pass@localhost:5432/agriai
+# Météo Dakar
+curl http://127.0.0.1:8000/weather/dakar
+
+# Chat avec AgriBot
+curl -X POST http://127.0.0.1:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Quand semer le mil?", "latitude": 14.69, "longitude": -17.44}'
+
+# Recommandations
+curl http://127.0.0.1:8000/recommend/dakar
+```
+
+### Docker (déploiement rapide)
+
+```bash
+docker-compose up -d
+# Backend + Ollama démarrés automatiquement
 ```
 
 ---
 
-## 💰 Coût
+## 🧪 Tests
+
+### Backend (pytest)
+
+```bash
+cd backend
+pip install -r requirements_dev.txt
+pytest tests/ -v
+# 48 passed, 1 skipped
+```
+
+### App Flutter
+
+```bash
+cd mobile
+flutter test                        # Tests unitaires + widgets
+flutter test integration_test/      # Tests d'intégration (simulateur requis)
+```
+
+### CI/CD GitHub Actions
+
+Chaque push déclenche automatiquement :
+- **backend_ci.yml** → pytest + coverage + lint ruff
+- **flutter_ci.yml** → analyse statique + tests + build APK + build iOS
+
+---
+
+## 📁 Structure du projet
+
+```
+agri-ai/
+├── README.md                  # Ce fichier
+├── DEPLOY.md                  # Guide de déploiement complet
+├── GUIDE_XCODE_IOS.md         # Guide iOS Simulator pas-à-pas
+├── MOBILE_SETUP.md            # Setup Flutter iOS & Android
+├── GETTING_STARTED.md         # Démarrage rapide backend
+├── Dockerfile                 # Image Docker backend
+├── docker-compose.yml         # Backend + Ollama
+│
+├── backend/
+│   ├── api.py                 # API FastAPI (météo, chat, recommandations)
+│   ├── agrichat.py            # Chatbot CLI
+│   ├── requirements.txt       # Dépendances production
+│   ├── requirements_dev.txt   # Dépendances test/dev
+│   └── tests/
+│       ├── conftest.py        # Fixtures pytest
+│       ├── test_api.py        # Tests API (23 tests)
+│       ├── test_weather.py    # Tests collecte météo (14 tests)
+│       └── test_unet.py       # Tests U-Net (11 tests)
+│
+├── mobile/                    # App Flutter iOS & Android
+│   ├── lib/
+│   │   ├── main.dart          # Point d'entrée
+│   │   ├── theme/             # Thème noir #0A0A0A / or #D4AF37
+│   │   ├── models/            # WeatherModel, ChatMessage
+│   │   ├── services/          # API, GPS, synthèse vocale
+│   │   ├── screens/           # Carte, Chat, Cultures
+│   │   └── widgets/           # Marqueurs, bulles, cartes météo
+│   ├── test/                  # Tests unitaires Flutter
+│   ├── integration_test/      # Tests d'intégration
+│   ├── setup.sh               # Script config macOS/Linux
+│   └── setup.bat              # Script config Windows
+│
+├── models/
+│   ├── unet.py                # Modèle U-Net (analyse nuageuse satellite)
+│   └── unet.md                # Spécifications
+│
+├── data/
+│   ├── collect_weather.py     # Collecte météo automatique
+│   └── free-data-sources.md  # Sources de données gratuites
+│
+└── .github/
+    └── workflows/
+        ├── backend_ci.yml     # CI backend Python
+        └── flutter_ci.yml     # CI Flutter + build iOS/Android
+```
+
+---
+
+## 🏗️ Architecture
+
+```
+                    FARMER
+                       │
+          ┌────────────┴────────────┐
+          │   App Mobile (Flutter)   │
+          │   iOS / Android          │
+          └────────────┬────────────┘
+                       │ HTTP
+                       ▼
+        ┌──────────────────────────────┐
+        │      FASTAPI BACKEND         │
+        │  ┌──────────┐ ┌──────────┐  │
+        │  │  Ollama  │ │  TTS     │  │
+        │  │ llama3.2 │ │  (Voix)  │  │
+        │  └──────────┘ └──────────┘  │
+        │  ┌──────────┐ ┌──────────┐  │
+        │  │  U-Net   │ │Calendrier│  │
+        │  │(Nuages)  │ │ Agricole │  │
+        │  └──────────┘ └──────────┘  │
+        └──────────────┬───────────────┘
+                       │
+           ┌───────────┼───────────┐
+           ▼           ▼           ▼
+       OPEN-METEO  COPERNICUS  FAO/ISRIC
+       (Météo)     (Satellites) (Sols)
+```
+
+---
+
+## 🎨 Design
+
+| Couleur | Hex | Usage |
+|---------|-----|-------|
+| Noir | `#0A0A0A` | Fond principal |
+| Or | `#D4AF37` | Accents, boutons, titres |
+| Blanc | `#FFFFFF` | Texte |
+
+---
+
+## 💰 Coût infrastructure
 
 | Composant | Coût |
 |-----------|------|
 | Ollama (local) | Gratuit |
-| Open-Meteo | Gratuit |
-| Copernicus | Gratuit |
-| **Total** | **0€/mois** |
+| Open-Meteo API | Gratuit |
+| Flutter | Gratuit |
+| GitHub Actions | Gratuit |
+| **Total** | **0 €/mois** |
+
+---
+
+## 📖 Guides détaillés
+
+| Guide | Description |
+|-------|-------------|
+| [`DEPLOY.md`](DEPLOY.md) | Déploiement iOS TestFlight, Android Play Store, Docker, cloud |
+| [`GUIDE_XCODE_IOS.md`](GUIDE_XCODE_IOS.md) | iOS Simulator + Xcode pas-à-pas |
+| [`MOBILE_SETUP.md`](MOBILE_SETUP.md) | Setup Flutter (macOS + Windows) |
+| [`GETTING_STARTED.md`](GETTING_STARTED.md) | Démarrage backend rapide |
 
 ---
 
 ## 🤝 Contribuer
 
-1. Fork le projet
-2. Créer une branche (`git checkout -b feature/AmazingFeature`)
-3. Commit (`git commit -m 'Add AmazingFeature'`)
-4. Push (`git push origin feature/AmazingFeature`)
-5. Ouvrir une Pull Request
+```bash
+git checkout -b feature/ma-feature
+git commit -m "feat: description"
+git push origin feature/ma-feature
+# Ouvrir une Pull Request
+```
 
 ---
 
@@ -267,15 +348,12 @@ DATABASE_URL=postgresql://user:pass@localhost:5432/agriai
 
 ---
 
-## 📋 License
+## 📋 Licence
 
-MIT License - Voir LICENSE pour plus de détails.
+MIT — voir `LICENSE`
 
 ---
 
 **Fait avec ❤️ pour les farmers d'Afrique de l'Ouest** 🇸🇳
 
----
-
-*Version: 2.0*
-*Dernière mise à jour: Mars 2026*
+*Version 3.0 — Mars 2026*
