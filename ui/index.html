@@ -3,237 +3,759 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AgriAI - Assistant Agricole Sénégal</title>
+  <title>AgriAI — Assistant Agricole Sénégal</title>
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    /* ── RESET & BASE ──────────────────────────────────────────────────────── */
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    :root {
+      --black:   #090909;
+      --s0:      #0F0F0F;
+      --s1:      #161616;
+      --s2:      #1E1E1E;
+      --s3:      #272727;
+      --s4:      #333333;
+      --white:   #FFFFFF;
+      --grey:    #888888;
+      --grey2:   #555555;
+      --gold:    #D4AF37;
+      --gold-l:  #E8CC5A;
+      --gold-d:  #AA8C1C;
+      --gold-bg: rgba(212,175,55,0.08);
+      --gold-bdr:rgba(212,175,55,0.22);
+    }
+
     body {
-      font-family: 'Segoe UI', sans-serif;
-      background: #0f1923; color: #e8f5e9;
-      height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+      font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: var(--black);
+      color: var(--white);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
 
-    /* ── HEADER ── */
+    /* ── SCROLLBARS ───────────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--s1); }
+    ::-webkit-scrollbar-thumb { background: var(--s4); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--gold-d); }
+
+    /* ── HEADER ───────────────────────────────────────────────────────────── */
     header {
-      background: linear-gradient(90deg, #1b5e20, #2e7d32);
-      padding: 10px 20px; display: flex; align-items: center;
-      justify-content: space-between; border-bottom: 2px solid #4caf50; flex-shrink: 0;
+      background: var(--s1);
+      border-bottom: 1px solid var(--gold-bdr);
+      padding: 0 20px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      gap: 12px;
     }
-    header h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: 1px; }
-    header h1 span { color: #a5d6a7; }
-    .header-right { display: flex; align-items: center; gap: 14px; }
-    .view-btns { display: flex; gap: 4px; }
-    .view-btn {
-      padding: 5px 10px; font-size: .75rem; border: 1px solid #4caf50;
-      background: transparent; color: #81c784; border-radius: 4px; cursor: pointer;
-    }
-    .view-btn.active { background: #2e7d32; color: #fff; }
-    .status-badge { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: #a5d6a7; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: #ef5350; animation: pulse 2s infinite; }
-    .dot.on { background: #4caf50; }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
 
-    /* ── LAYOUT ── */
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-icon {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--gold-l), var(--gold-d));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px;
+      box-shadow: 0 0 12px rgba(212,175,55,0.4);
+      flex-shrink: 0;
+    }
+    .logo-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1;
+    }
+    .logo-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: .8px;
+      background: linear-gradient(90deg, var(--gold-l), var(--gold-d));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .logo-sub {
+      font-size: .67rem;
+      color: var(--grey);
+      letter-spacing: .5px;
+      margin-top: 2px;
+    }
+
+    .header-center {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .view-btn {
+      padding: 5px 12px;
+      font-size: .72rem;
+      font-weight: 600;
+      border: 1px solid var(--s4);
+      background: var(--s2);
+      color: var(--grey);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .view-btn:hover { border-color: var(--gold-bdr); color: var(--gold); }
+    .view-btn.active {
+      background: linear-gradient(135deg, var(--gold-l), var(--gold-d));
+      border-color: transparent;
+      color: var(--black);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      background: var(--s2);
+      border: 1px solid var(--s4);
+      border-radius: 20px;
+      font-size: .72rem;
+      color: var(--grey);
+      white-space: nowrap;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #555;
+      transition: background .3s;
+    }
+    .dot.on { background: #4CAF50; box-shadow: 0 0 6px #4CAF50; }
+    .dot.pulse { animation: dotpulse 1.5s infinite; }
+    @keyframes dotpulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── LAYOUT ───────────────────────────────────────────────────────────── */
     main { display: flex; flex: 1; overflow: hidden; }
 
-    /* ── MAP PANEL ── */
-    .map-panel { flex: 1.4; display: flex; flex-direction: column; border-right: 2px solid #1b5e20; position: relative; }
-    .panel-bar {
-      background: #132a13; padding: 6px 12px;
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: .75rem; color: #81c784; text-transform: uppercase; letter-spacing: 1px;
-      border-bottom: 1px solid #1b5e20; flex-shrink: 0;
+    /* ── MAP PANEL ────────────────────────────────────────────────────────── */
+    .map-panel {
+      flex: 1.5;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--gold-bdr);
+      position: relative;
     }
+
+    .panel-bar {
+      background: var(--s1);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: .71rem;
+      color: var(--grey);
+      letter-spacing: .4px;
+      border-bottom: 1px solid var(--s3);
+      flex-shrink: 0;
+    }
+    .panel-bar .bar-label { display: flex; align-items: center; gap: 7px; }
+    .bar-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
     #map { flex: 1; }
 
-    /* ── BARRE DE PROGRESSION ── */
-    #progressOverlay {
-      position: absolute; inset: 0; z-index: 2000;
-      background: rgba(10,20,10,.92);
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 14px;
-      padding: 24px;
+    /* ── LEAFLET OVERRIDES ────────────────────────────────────────────────── */
+    .leaflet-control-zoom {
+      border: 1px solid var(--gold-bdr) !important;
+      border-radius: 10px !important;
+      overflow: hidden;
     }
-    #progressOverlay h2 { font-size: 1rem; color: #a5d6a7; text-align: center; }
+    .leaflet-control-zoom a {
+      background: var(--s1) !important;
+      color: var(--gold) !important;
+      border-color: var(--s3) !important;
+      font-size: 16px !important;
+    }
+    .leaflet-control-zoom a:hover { background: var(--s2) !important; }
+    .leaflet-control-attribution {
+      background: rgba(9,9,9,0.8) !important;
+      color: var(--grey2) !important;
+      font-size: .6rem !important;
+    }
+    .leaflet-control-attribution a { color: var(--grey2) !important; }
+
+    /* Popup */
+    .leaflet-popup-content-wrapper {
+      background: var(--s1) !important;
+      border: 1px solid var(--gold-bdr) !important;
+      color: var(--white) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 8px 32px rgba(0,0,0,.7), 0 0 20px rgba(212,175,55,0.1) !important;
+      padding: 0 !important;
+      overflow: hidden;
+    }
+    .leaflet-popup-tip-container { display: none; }
+    .leaflet-popup-content { margin: 0 !important; }
+    .leaflet-popup-close-button {
+      color: var(--grey) !important;
+      font-size: 18px !important;
+      top: 10px !important;
+      right: 10px !important;
+      z-index: 1;
+    }
+    .leaflet-popup-close-button:hover { color: var(--gold) !important; }
+
+    /* ── POPUP CONTENT ────────────────────────────────────────────────────── */
+    .wp {
+      width: 240px;
+      font-size: .82rem;
+    }
+    .wp-header {
+      padding: 14px 16px 12px;
+      background: var(--s2);
+      border-bottom: 1px solid var(--s3);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .wp-emoji-circle {
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      background: var(--s3);
+      border: 1.5px solid var(--gold-bdr);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .wp-city { font-size: .95rem; font-weight: 700; color: var(--gold); line-height: 1.1; }
+    .wp-region { font-size: .68rem; color: var(--grey); margin-top: 2px; }
+    .wp-temp-big {
+      margin-left: auto;
+      font-size: 1.8rem;
+      font-weight: 200;
+      color: var(--white);
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+
+    .wp-body { padding: 12px 16px; }
+    .wp-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: .78rem;
+      color: var(--grey);
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+    .wp-stat:last-of-type { border-bottom: none; }
+    .wp-stat-val { color: var(--white); font-weight: 500; }
+
+    .wp-ndvi-section { padding: 10px 0 4px; }
+    .wp-ndvi-label { font-size: .7rem; color: var(--grey); margin-bottom: 5px; }
+    .ndvi-bar {
+      width: 100%; height: 6px;
+      border-radius: 3px;
+      background: var(--s3);
+      overflow: hidden;
+    }
+    .ndvi-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+
+    .wp-score-badge {
+      margin-top: 10px;
+      padding: 6px 0;
+      text-align: center;
+      border-radius: 8px;
+      font-size: .82rem;
+      font-weight: 700;
+      letter-spacing: .3px;
+    }
+    .wp-advice {
+      margin-top: 6px;
+      font-size: .73rem;
+      color: var(--grey);
+      font-style: italic;
+      line-height: 1.4;
+    }
+    .wp-mode-tag {
+      margin-top: 8px;
+      font-size: .68rem;
+      color: var(--grey2);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .wp-flags {
+      margin-top: 4px;
+      font-size: .68rem;
+      color: #e57373;
+    }
+    .wp-ask-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 9px;
+      background: linear-gradient(135deg, var(--gold-l), var(--gold-d));
+      color: var(--black);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .3px;
+      transition: opacity .2s;
+    }
+    .wp-ask-btn:hover { opacity: .85; }
+
+    /* ── PROGRESS OVERLAY ─────────────────────────────────────────────────── */
+    #progressOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(9,9,9,.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 28px;
+    }
+
+    .prog-icon {
+      width: 56px; height: 56px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--gold-l), var(--gold-d));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      box-shadow: 0 0 24px rgba(212,175,55,0.4);
+    }
+
+    .prog-title {
+      font-size: .95rem;
+      font-weight: 600;
+      color: var(--white);
+      text-align: center;
+      line-height: 1.4;
+    }
+    .prog-title span { color: var(--gold); }
+
+    .prog-pct {
+      font-size: 2.4rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--gold-l), var(--gold-d));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -1px;
+    }
 
     .prog-track {
-      width: 100%; max-width: 480px;
-      background: #1a2f1a; border-radius: 8px; height: 14px;
-      border: 1px solid #2e7d32; overflow: hidden;
+      width: 100%;
+      max-width: 440px;
+      height: 6px;
+      background: var(--s3);
+      border-radius: 3px;
+      overflow: hidden;
     }
     .prog-fill {
-      height: 100%; background: linear-gradient(90deg, #2e7d32, #66bb6a);
-      border-radius: 8px; transition: width .4s ease;
-      position: relative; overflow: hidden;
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold-l), var(--gold-d));
+      border-radius: 3px;
+      transition: width .5s ease;
+      position: relative;
+      overflow: hidden;
     }
-    /* shimmer animé */
     .prog-fill::after {
-      content: ''; position: absolute; top: 0; left: -60%; width: 50%; height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
+      content: '';
+      position: absolute;
+      top: 0; left: -60%;
+      width: 50%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent);
       animation: shimmer 1.5s infinite;
     }
     @keyframes shimmer { to { left: 130%; } }
 
-    .prog-pct { font-size: 1.6rem; font-weight: 700; color: #4caf50; }
-    .prog-step { font-size: .85rem; color: #81c784; text-align: center; min-height: 1.2em; }
+    .prog-step {
+      font-size: .82rem;
+      color: var(--grey);
+      text-align: center;
+      min-height: 1.2em;
+    }
 
-    /* Étapes visuelles */
-    .steps-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+    .steps-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
     .step-chip {
-      padding: 4px 10px; border-radius: 12px; font-size: .72rem;
-      border: 1px solid #2e7d32; color: #4a7a4a; background: #0f1f0f;
+      padding: 4px 12px;
+      border-radius: 14px;
+      font-size: .71rem;
+      font-weight: 500;
+      border: 1px solid var(--s4);
+      color: var(--grey2);
+      background: var(--s1);
       transition: all .3s;
     }
-    .step-chip.active { border-color: #4caf50; color: #a5d6a7; background: #1b5e20; }
-    .step-chip.done   { border-color: #388e3c; color: #4caf50; background: #132a13; }
+    .step-chip.active {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: var(--gold-bg);
+    }
+    .step-chip.done {
+      border-color: #2e7d32;
+      color: #4CAF50;
+      background: rgba(46,125,50,0.1);
+    }
     .step-chip.done::before { content: '✓ '; }
 
-    /* Log terminal */
     .prog-log {
-      width: 100%; max-width: 480px; max-height: 110px; overflow-y: auto;
-      background: #050e05; border: 1px solid #1b5e20; border-radius: 6px;
-      padding: 8px 10px; font-family: 'Courier New', monospace; font-size: .7rem;
-      color: #4caf50;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90px;
+      overflow-y: auto;
+      background: var(--s0);
+      border: 1px solid var(--s3);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: .68rem;
+      color: var(--gold-d);
     }
     .prog-log p { margin: 1px 0; }
-    .prog-log p span { color: #81c784; margin-right: 6px; }
-    .prog-log::-webkit-scrollbar { width: 4px; }
-    .prog-log::-webkit-scrollbar-thumb { background: #2e7d32; border-radius: 4px; }
+    .prog-log p span { color: var(--grey2); margin-right: 6px; }
 
-    .prog-source { font-size: .7rem; color: #4a7a4a; text-align: center; }
+    .prog-source {
+      font-size: .67rem;
+      color: var(--grey2);
+      text-align: center;
+      max-width: 440px;
+      line-height: 1.5;
+    }
 
-    /* Bouton relancer */
     #reloadBtn {
-      padding: 7px 18px; background: #1b5e20; color: #a5d6a7;
-      border: 1px solid #4caf50; border-radius: 6px; cursor: pointer; font-size: .8rem;
+      padding: 8px 22px;
+      background: var(--s2);
+      color: var(--gold);
+      border: 1px solid var(--gold-bdr);
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: .8rem;
+      font-weight: 600;
       display: none;
+      transition: all .2s;
     }
-    #reloadBtn:hover { background: #2e7d32; }
+    #reloadBtn:hover { background: var(--gold-bg); }
 
-    /* ── LÉGENDE ── */
+    /* ── LEGEND ───────────────────────────────────────────────────────────── */
     .map-legend {
-      position: absolute; bottom: 28px; left: 12px;
-      background: rgba(10,20,10,.92); border: 1px solid #2e7d32;
-      border-radius: 8px; padding: 10px 14px; z-index: 1000;
-      font-size: .75rem; min-width: 165px;
+      position: absolute;
+      bottom: 24px; left: 14px;
+      background: rgba(15,15,15,.94);
+      border: 1px solid var(--gold-bdr);
+      border-radius: 12px;
+      padding: 12px 16px;
+      z-index: 1000;
+      min-width: 180px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.6);
     }
-    .map-legend h4 { color: #4caf50; margin-bottom: 7px; font-size: .78rem; }
-    .leg-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
-    .leg-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
+    .map-legend h4 {
+      color: var(--gold);
+      margin-bottom: 9px;
+      font-size: .73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    .leg-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 4px 0;
+      font-size: .72rem;
+      color: var(--grey);
+    }
+    .leg-dot {
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,.15);
+    }
 
-    /* Sources badge */
     #sourcesBadge {
-      position: absolute; bottom: 8px; right: 8px;
-      background: rgba(10,20,10,.8); border: 1px solid #1b5e20;
-      border-radius: 6px; padding: 4px 8px; font-size: .65rem; color: #4a7a4a;
-      z-index: 999; max-width: 280px; text-align: right;
+      position: absolute;
+      bottom: 8px; right: 8px;
+      background: rgba(9,9,9,.85);
+      border: 1px solid var(--s3);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: .62rem;
+      color: var(--grey2);
+      z-index: 999;
+      max-width: 300px;
+      text-align: right;
     }
 
-    /* ── CHAT ── */
-    .chat-panel { flex: 1; display: flex; flex-direction: column; min-width: 320px; max-width: 440px; }
-    .lang-tabs { display: flex; background: #132a13; border-bottom: 1px solid #1b5e20; }
+    /* ── CHAT PANEL ───────────────────────────────────────────────────────── */
+    .chat-panel {
+      width: 360px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--s0);
+    }
+
+    .chat-header {
+      padding: 10px 14px;
+      background: var(--s1);
+      border-bottom: 1px solid var(--s3);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .chat-header-icon {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold-l), var(--gold-d));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 0 8px rgba(212,175,55,0.3);
+    }
+    .chat-header-name {
+      font-weight: 700;
+      font-size: .85rem;
+      color: var(--white);
+    }
+    .chat-header-status {
+      font-size: .67rem;
+      color: #4CAF50;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .chat-header-status::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #4CAF50;
+      display: inline-block;
+    }
+
+    /* Lang tabs */
+    .lang-tabs {
+      display: flex;
+      background: var(--s1);
+      border-bottom: 1px solid var(--s3);
+    }
     .lang-tab {
-      flex: 1; padding: 7px; text-align: center; cursor: pointer;
-      font-size: .78rem; color: #81c784; border: none; background: transparent;
+      flex: 1;
+      padding: 7px 4px;
+      text-align: center;
+      cursor: pointer;
+      font-size: .73rem;
+      color: var(--grey);
+      border: none;
+      background: transparent;
+      transition: all .2s;
+      font-weight: 500;
     }
-    .lang-tab.active { background: #1b5e20; color: #fff; font-weight: 600; }
+    .lang-tab:hover { color: var(--gold); }
+    .lang-tab.active {
+      color: var(--gold);
+      border-bottom: 2px solid var(--gold);
+      font-weight: 700;
+    }
+
+    /* Messages */
     .messages {
-      flex: 1; overflow-y: auto; padding: 14px;
-      display: flex; flex-direction: column; gap: 10px; background: #0f1f0f;
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--s0);
     }
-    .messages::-webkit-scrollbar { width: 4px; }
-    .messages::-webkit-scrollbar-thumb { background: #2e7d32; border-radius: 4px; }
-    .msg { max-width: 90%; padding: 9px 13px; border-radius: 11px; font-size: .86rem; line-height: 1.5; }
-    .msg.user     { align-self: flex-end; background: #1b5e20; border-bottom-right-radius: 3px; }
-    .msg.bot      { align-self: flex-start; background: #132a13; border: 1px solid #2e7d32; color: #c8e6c9; border-bottom-left-radius: 3px; }
-    .msg.bot .lbl { font-size: .7rem; color: #4caf50; font-weight: 600; display: block; margin-bottom: 3px; }
-    .msg.thinking { align-self: flex-start; background: #132a13; border: 1px solid #2e7d32; color: #81c784; font-style: italic; font-size: .82rem; }
-    .msg.error    { align-self: flex-start; background: #3e1a1a; border: 1px solid #c62828; color: #ef9a9a; font-size: .82rem; }
+
+    .msg {
+      max-width: 88%;
+      padding: 9px 13px;
+      border-radius: 14px;
+      font-size: .83rem;
+      line-height: 1.55;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, var(--gold-l), var(--gold-d));
+      color: var(--black);
+      font-weight: 500;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--s2);
+      color: var(--white);
+      border: 1px solid var(--s3);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.bot .lbl {
+      font-size: .68rem;
+      color: var(--gold);
+      font-weight: 700;
+      display: block;
+      margin-bottom: 4px;
+      letter-spacing: .3px;
+    }
+    .msg.thinking {
+      align-self: flex-start;
+      background: var(--s2);
+      border: 1px solid var(--s3);
+      color: var(--grey);
+      font-size: .8rem;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.error {
+      align-self: flex-start;
+      background: rgba(183,28,28,.12);
+      border: 1px solid rgba(183,28,28,.3);
+      color: #EF9A9A;
+      font-size: .8rem;
+      border-bottom-left-radius: 4px;
+    }
+
+    /* Input area */
     .input-area {
-      padding: 10px; background: #132a13; border-top: 1px solid #1b5e20; display: flex; gap: 8px;
+      padding: 10px 12px;
+      background: var(--s1);
+      border-top: 1px solid var(--s3);
+      display: flex;
+      gap: 8px;
+      align-items: center;
     }
-    .input-area input {
-      flex: 1; padding: 9px 13px; background: #0f1923;
-      border: 1px solid #2e7d32; border-radius: 8px; color: #e8f5e9; font-size: .88rem; outline: none;
+    .input-wrap {
+      flex: 1;
+      background: var(--s2);
+      border: 1px solid var(--s4);
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      transition: border-color .2s;
     }
-    .input-area input:focus { border-color: #4caf50; }
-    .input-area input::placeholder { color: #4a7a4a; }
-    .input-area button {
-      padding: 9px 16px; background: #2e7d32; color: #fff;
-      border: none; border-radius: 8px; cursor: pointer; font-size: .88rem; font-weight: 600;
+    .input-wrap:focus-within {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(212,175,55,0.12);
     }
-    .input-area button:hover { background: #388e3c; }
-    .input-area button:disabled { background: #1b5e20; opacity: .5; cursor: not-allowed; }
+    .input-wrap input {
+      flex: 1;
+      padding: 9px 16px;
+      background: transparent;
+      border: none;
+      color: var(--white);
+      font-size: .84rem;
+      outline: none;
+    }
+    .input-wrap input::placeholder { color: var(--grey2); }
+    .send-btn {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold-l), var(--gold-d));
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      box-shadow: 0 2px 10px rgba(212,175,55,0.35);
+      flex-shrink: 0;
+      transition: opacity .2s, transform .1s;
+    }
+    .send-btn:hover { opacity: .85; }
+    .send-btn:active { transform: scale(.93); }
+    .send-btn:disabled { opacity: .35; cursor: not-allowed; }
 
-    /* Popup carte */
-    .leaflet-popup-content-wrapper { background:#132a13!important; border:1px solid #2e7d32!important; color:#c8e6c9!important; border-radius:10px!important; }
-    .leaflet-popup-tip { background:#132a13!important; }
-    .leaflet-popup-content { margin:10px 14px!important; }
-    .wp h3 { color:#4caf50; margin-bottom:5px; font-size:.92rem; }
-    .wp .temp { font-size:1.35rem; font-weight:700; }
-    .wp .row  { font-size:.77rem; color:#81c784; margin:2px 0; }
-    .wp .ndvi-bar { width:100%; height:5px; border-radius:3px; background:#1b5e20; margin:5px 0; }
-    .wp .ndvi-fill { height:100%; border-radius:3px; }
-    .wp .sbadge {
-      display:inline-block; margin-top:5px; padding:3px 10px;
-      border-radius:12px; font-size:.77rem; font-weight:700; color:#fff;
-    }
-    .wp .unet-tag { font-size:.67rem; color:#4a7a4a; margin-top:4px; }
-    .wp .ask-btn {
-      width:100%; margin-top:7px; padding:5px; background:#2e7d32;
-      color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:.77rem;
-    }
-    .wp .ask-btn:hover { background:#388e3c; }
-
-    @media (max-width:700px) {
+    /* ── RESPONSIVE ───────────────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      header { padding: 0 12px; }
+      .logo-sub { display: none; }
+      .header-center { display: none; }
       main { flex-direction: column; }
-      .map-panel { flex: none; height: 45vh; border-right: none; border-bottom: 2px solid #1b5e20; }
-      .chat-panel { max-width: 100%; flex: 1; min-width: 0; }
+      .map-panel {
+        flex: none;
+        height: 50vh;
+        border-right: none;
+        border-bottom: 1px solid var(--gold-bdr);
+      }
+      .chat-panel { width: 100%; flex: 1; }
+    }
+
+    @media (max-width: 480px) {
+      .prog-icon { width: 44px; height: 44px; font-size: 20px; }
+      .prog-pct { font-size: 1.8rem; }
     }
   </style>
 </head>
 <body>
 
+<!-- ── HEADER ──────────────────────────────────────────────────────────────── -->
 <header>
-  <h1>🌾 Agri<span>AI</span> — Sénégal</h1>
-  <div class="header-right">
-    <div class="view-btns">
-      <button class="view-btn active" onclick="setLayer('agri')"  id="btnAgri">🌱 Score</button>
-      <button class="view-btn"        onclick="setLayer('ndvi')"  id="btnNdvi">🛰️ NDVI</button>
-      <button class="view-btn"        onclick="setLayer('cloud')" id="btnCloud">☁️ Nuages</button>
+  <div class="logo">
+    <div class="logo-icon">🌾</div>
+    <div class="logo-text">
+      <span class="logo-title">AgriAI</span>
+      <span class="logo-sub">Assistant Agricole · Sénégal</span>
     </div>
-    <div class="status-badge">
-      <div class="dot" id="statusDot"></div>
-      <span id="statusText">Connexion...</span>
+  </div>
+
+  <div class="header-center">
+    <button class="view-btn active" onclick="setLayer('agri')"  id="btnAgri">🌱 Score</button>
+    <button class="view-btn"        onclick="setLayer('ndvi')"  id="btnNdvi">🛰️ NDVI</button>
+    <button class="view-btn"        onclick="setLayer('cloud')" id="btnCloud">☁️ Nuages</button>
+  </div>
+
+  <div class="header-right">
+    <div class="status-pill">
+      <div class="dot pulse" id="statusDot"></div>
+      <span id="statusText">Connexion…</span>
     </div>
   </div>
 </header>
 
 <main>
-  <!-- CARTE -->
+  <!-- ── CARTE ─────────────────────────────────────────────────────────────── -->
   <div class="map-panel">
     <div class="panel-bar">
-      <span>🗺️ Carte satellite — 21 points · 14 régions du Sénégal</span>
-      <span id="dataAge" style="font-size:.7rem;color:#4a7a4a"></span>
+      <div class="bar-label">
+        <div class="bar-dot"></div>
+        <span>Carte satellite — 21 points · 14 régions du Sénégal</span>
+      </div>
+      <span id="dataAge"></span>
     </div>
     <div id="map"></div>
 
-    <!-- BARRE DE PROGRESSION (overlay) -->
+    <!-- Overlay de progression -->
     <div id="progressOverlay">
-      <h2>🛰️ Chargement des données satellites...</h2>
+      <div class="prog-icon">🛰️</div>
+      <div class="prog-title">Chargement des données <span>satellites</span>…</div>
 
       <div class="prog-pct" id="progPct">0%</div>
 
-      <div class="prog-track" style="width:100%;max-width:480px">
+      <div class="prog-track">
         <div class="prog-fill" id="progFill" style="width:0%"></div>
       </div>
 
-      <div class="prog-step" id="progStep">Initialisation...</div>
+      <div class="prog-step" id="progStep">Initialisation…</div>
 
-      <!-- Étapes visuelles -->
       <div class="steps-row">
         <div class="step-chip" id="chip1">1. Météo Open-Meteo</div>
         <div class="step-chip" id="chip2">2. NDVI NASA MODIS</div>
@@ -241,40 +763,49 @@
         <div class="step-chip" id="chip4">4. Score agricole</div>
       </div>
 
-      <!-- Log terminal -->
       <div class="prog-log" id="progLog"></div>
 
       <div class="prog-source">
-        Sources : Open-Meteo (ECMWF) · NASA MODIS MOD13Q1 250m · Estimation nuageuse (proxy, simulé)
+        Sources : Open-Meteo (ECMWF) · NASA MODIS MOD13Q1 · Estimation nuageuse (proxy simulé)
       </div>
 
-      <button id="reloadBtn" onclick="forceReload()">🔄 Relancer</button>
+      <button id="reloadBtn" onclick="forceReload()">🔄 Relancer l'analyse</button>
     </div>
 
-    <!-- Légende (visible après chargement) -->
     <div class="map-legend" id="mapLegend" style="display:none"></div>
-    <div id="sourcesBadge" style="display:none"></div>
+    <div id="sourcesBadge"               style="display:none"></div>
   </div>
 
-  <!-- CHAT -->
+  <!-- ── CHAT ──────────────────────────────────────────────────────────────── -->
   <div class="chat-panel">
-    <div class="panel-bar">💬 AgriBot</div>
+    <div class="chat-header">
+      <div class="chat-header-icon">🌾</div>
+      <div>
+        <div class="chat-header-name">AgriBot</div>
+        <div class="chat-header-status">En ligne</div>
+      </div>
+    </div>
+
     <div class="lang-tabs">
       <button class="lang-tab active" data-lang="fr" onclick="setLang(this)">🇫🇷 Français</button>
       <button class="lang-tab"        data-lang="wo" onclick="setLang(this)">🇸🇳 Wolof</button>
       <button class="lang-tab"        data-lang="en" onclick="setLang(this)">🇬🇧 English</button>
     </div>
+
     <div class="messages" id="messages">
       <div class="msg bot">
-        <span class="lbl">🤖 AgriBot</span>
+        <span class="lbl">🌾 AgriBot</span>
         Bonjour ! Les données satellites du <strong>Sénégal</strong> sont en cours de chargement.<br><br>
-        Tu peux déjà me poser une question sur les cultures ou la météo — je charge la carte en parallèle.
+        Tu peux déjà me poser une question sur les cultures ou la météo.
       </div>
     </div>
+
     <div class="input-area">
-      <input type="text" id="userInput" placeholder="Pose ta question..."
-             onkeydown="if(event.key==='Enter') sendMessage()" />
-      <button onclick="sendMessage()" id="sendBtn">Envoyer</button>
+      <div class="input-wrap">
+        <input type="text" id="userInput" placeholder="Pose ta question…"
+               onkeydown="if(event.key==='Enter') sendMessage()" />
+      </div>
+      <button class="send-btn" onclick="sendMessage()" id="sendBtn" title="Envoyer">➤</button>
     </div>
   </div>
 </main>
@@ -291,24 +822,34 @@ let senegalData  = [];
 let markers      = {};
 let pollTimer    = null;
 
-// ── CARTE ─────────────────────────────────────────────────────────────────────
-const map = L.map('map', { center: [14.3, -14.5], zoom: 6 });
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '© OpenStreetMap', maxZoom: 18,
+// ── CARTE (tuiles CartoDB Dark Matter) ────────────────────────────────────────
+const map = L.map('map', {
+  center: [14.3, -14.5],
+  zoom: 6,
+  zoomControl: true,
+});
+
+L.tileLayer('https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CARTO</a>',
+  maxZoom: 18,
+  subdomains: 'abcd',
 }).addTo(map);
 
+// Repositionner le contrôle zoom
+map.zoomControl.setPosition('topright');
+
 // ── COULEURS ──────────────────────────────────────────────────────────────────
-const ndviColor = v => {
-  if (v == null) return '#9E9E9E';
-  if (v < 0.1)  return '#BF360C';
-  if (v < 0.2)  return '#E65100';
-  if (v < 0.3)  return '#F9A825';
-  if (v < 0.4)  return '#AFB42B';
-  if (v < 0.55) return '#558B2F';
+const ndviColor  = v => {
+  if (v == null) return '#555';
+  if (v < 0.1)   return '#BF360C';
+  if (v < 0.2)   return '#E65100';
+  if (v < 0.3)   return '#F9A825';
+  if (v < 0.4)   return '#AFB42B';
+  if (v < 0.55)  return '#558B2F';
   return '#1B5E20';
 };
 const scoreColor = s => s >= 80 ? '#2E7D32' : s >= 60 ? '#558B2F' : s >= 40 ? '#F57F17' : '#B71C1C';
-const cloudColor = p => p < 10 ? '#FDD835' : p < 30 ? '#A5D6A7' : p < 60 ? '#78909C' : p < 80 ? '#546E7A' : '#263238';
+const cloudColor = p => p < 10 ? '#D4AF37' : p < 30 ? '#78909C' : p < 60 ? '#546E7A' : '#263238';
 const wxEmoji    = c => c == null ? '🌡️' : c === 0 ? '☀️' : c <= 2 ? '🌤️' : c <= 3 ? '⛅' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌦️' : '⛈️';
 
 function markerColor(pt) {
@@ -317,51 +858,107 @@ function markerColor(pt) {
   return scoreColor(pt.agri_score?.score ?? 50);
 }
 
-function makeIcon(color, size = 15) {
+// Marqueur premium : cercle doré extérieur + point coloré intérieur
+function makeIcon(color) {
+  const sz = 18;
   return L.divIcon({
-    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid rgba(255,255,255,.6);box-shadow:0 2px 6px rgba(0,0,0,.5)"></div>`,
-    className: '', iconSize: [size, size], iconAnchor: [size/2, size/2],
+    html: `<div style="
+      width:${sz+8}px;height:${sz+8}px;border-radius:50%;
+      background:#0F0F0F;
+      border:2px solid rgba(212,175,55,0.6);
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 0 10px rgba(212,175,55,0.25),0 2px 8px rgba(0,0,0,0.7);
+      cursor:pointer;
+    "><div style="
+      width:${sz}px;height:${sz}px;border-radius:50%;
+      background:${color};
+      box-shadow:0 0 6px ${color}66;
+    "></div></div>`,
+    className: '',
+    iconSize: [sz+8, sz+8],
+    iconAnchor: [(sz+8)/2, (sz+8)/2],
   });
 }
 
+// ── POPUP ─────────────────────────────────────────────────────────────────────
 function buildPopup(pt) {
-  const w  = pt.weather || {}, s = pt.agri_score || {}, cl = pt.cloud_analysis || {};
-  const dq = pt.data_quality || {};
-  const ndvi     = pt.ndvi ?? null;
-  const temp     = w.temperature != null ? w.temperature.toFixed(1) : '--';
-  const nPct     = ndvi != null ? Math.round(ndvi * 100) : 0;
-  const sCol     = scoreColor(s.score ?? 50);
-  const nCol     = ndviColor(ndvi);
-  const mode     = cl.processing_mode || 'simulated';
-  const modeTag  = mode === 'simulated' ? '⚠️ simulé' : '✅ modèle réel';
-  const ndviSrc  = pt.ndvi_source === 'climatological' ? ' (climatologique)' : pt.ndvi_source === 'modis' ? ' (MODIS)' : '';
-  const flags    = dq.flags || [];
-  const flagHtml = flags.length
-    ? `<div class="unet-tag" style="color:#e57373">⚠️ ${flags.join(' · ')}</div>`
-    : '';
+  const w   = pt.weather || {};
+  const s   = pt.agri_score || {};
+  const cl  = pt.cloud_analysis || {};
+  const dq  = pt.data_quality || {};
+  const ndvi    = pt.ndvi ?? null;
+  const temp    = w.temperature != null ? w.temperature.toFixed(1) : '--';
+  const nPct    = ndvi != null ? Math.round(ndvi * 100) : 0;
+  const sCol    = scoreColor(s.score ?? 50);
+  const nCol    = ndviColor(ndvi);
+  const mode    = cl.processing_mode || 'simulated';
+  const modeTag = mode === 'real_model' ? '✅ Modèle réel' : '⚠️ Simulé';
+  const ndviSrc = pt.ndvi_source === 'modis' ? 'MODIS' : pt.ndvi_source === 'climatological' ? 'Climatologique' : 'Cache';
+  const flags   = dq.flags || [];
+
   return `<div class="wp">
-    <h3>${pt.name} <small style="color:#81c784;font-size:.68rem">${pt.region}</small></h3>
-    <div class="temp">${wxEmoji(w.weather_code)} ${temp}°C</div>
-    <div class="row">💧 Humidité : ${w.humidity ?? '--'}%</div>
-    <div class="row">🌧️ Précip.  : ${w.precipitation ?? '--'} mm</div>
-    <div class="row">☁️ Nuages   : ${w.cloud_cover ?? '--'}% — ${cl.category ?? ''}</div>
-    <div class="row">🌬️ Vent     : ${w.wind_speed ?? '--'} km/h</div>
-    <div class="row" style="margin-top:7px">🛰️ <strong>NDVI</strong> : ${ndvi ?? '--'}${ndviSrc}</div>
-    <div class="ndvi-bar"><div class="ndvi-fill" style="width:${nPct}%;background:${nCol}"></div></div>
-    <span class="sbadge" style="background:${sCol}">Score : ${s.score ?? '--'}/100 — ${s.label ?? ''}</span>
-    <div class="row" style="font-style:italic;margin-top:3px">${s.advice ?? ''}</div>
-    <div class="unet-tag">☁️ Nuages : ${modeTag} — ${cl.source || 'Open-Meteo'}</div>
-    ${flagHtml}
-    <button class="ask-btn" onclick="askCity('${pt.name}','${temp}','${ndvi}')">💬 Demander des conseils</button>
+    <div class="wp-header">
+      <div class="wp-emoji-circle">${wxEmoji(w.weather_code)}</div>
+      <div>
+        <div class="wp-city">${pt.name}</div>
+        <div class="wp-region">${pt.region || ''}</div>
+      </div>
+      <div class="wp-temp-big">${w.temperature != null ? Math.round(w.temperature) : '--'}°</div>
+    </div>
+    <div class="wp-body">
+      <div class="wp-stat">
+        <span>💧 Humidité</span>
+        <span class="wp-stat-val">${w.humidity ?? '--'}%</span>
+      </div>
+      <div class="wp-stat">
+        <span>🌧️ Précipitations</span>
+        <span class="wp-stat-val">${w.precipitation ?? '--'} mm</span>
+      </div>
+      <div class="wp-stat">
+        <span>☁️ Couverture nuages</span>
+        <span class="wp-stat-val">${w.cloud_cover ?? '--'}%</span>
+      </div>
+      <div class="wp-stat">
+        <span>🌬️ Vent</span>
+        <span class="wp-stat-val">${w.wind_speed ?? '--'} km/h</span>
+      </div>
+
+      <div class="wp-ndvi-section">
+        <div class="wp-ndvi-label">🛰️ NDVI satellite — ${ndviSrc}</div>
+        <div class="ndvi-bar"><div class="ndvi-fill" style="width:${nPct}%;background:${nCol}"></div></div>
+        <span style="font-size:.68rem;color:${nCol};font-weight:700">${ndvi ?? '--'}</span>
+      </div>
+
+      <div class="wp-score-badge" style="background:${sCol}22;border:1px solid ${sCol}55;color:${sCol}">
+        Score agricole : ${s.score ?? '--'}/100 — ${s.label ?? ''}
+      </div>
+
+      ${s.advice ? `<div class="wp-advice">${s.advice}</div>` : ''}
+
+      <div class="wp-mode-tag">
+        <span>${modeTag}</span>
+        <span style="color:#555">·</span>
+        <span>${cl.source || 'Open-Meteo'}</span>
+      </div>
+
+      ${flags.length ? `<div class="wp-flags">⚠️ ${flags.join(' · ')}</div>` : ''}
+
+      <button class="wp-ask-btn" onclick="askCity('${pt.name}','${temp}','${ndvi}')">
+        💬 Demander des conseils à AgriBot
+      </button>
+    </div>
   </div>`;
 }
 
+// ── MARKERS ───────────────────────────────────────────────────────────────────
 function renderMarkers() {
   Object.values(markers).forEach(m => map.removeLayer(m));
   markers = {};
   senegalData.forEach(pt => {
-    const m = L.marker([pt.lat, pt.lon], { icon: makeIcon(markerColor(pt)) }).addTo(map);
-    m.bindPopup(buildPopup(pt), { maxWidth: 240 });
+    const m = L.marker([pt.lat, pt.lon], {
+      icon: makeIcon(markerColor(pt)),
+    }).addTo(map);
+    m.bindPopup(buildPopup(pt), { maxWidth: 260, closeButton: true });
     markers[pt.id] = m;
   });
   renderLegend();
@@ -393,10 +990,10 @@ function renderLegend() {
       ['#BF360C','< 0.10 — Sol nu / sec'],
     ],
     cloud: [
-      ['#FDD835','< 10 % — Ciel dégagé'],
-      ['#A5D6A7','10–30 % — Faible'],
-      ['#78909C','30–60 % — Partiel'],
-      ['#546E7A','60–80 % — Élevée'],
+      ['#D4AF37','< 10 % — Ciel dégagé'],
+      ['#78909C','10–30 % — Faible'],
+      ['#546E7A','30–60 % — Partielle'],
+      ['#455A64','60–80 % — Élevée'],
       ['#263238','> 80 % — Couvert'],
     ],
     agri: [
@@ -406,58 +1003,49 @@ function renderLegend() {
       ['#B71C1C','< 40 — Difficile'],
     ],
   };
-  const titles = { ndvi: '🛰️ NDVI (NASA MODIS)', cloud: '☁️ Couverture nuageuse', agri: '🌱 Score agricole' };
+  const titles = {
+    ndvi:  '🛰️ NDVI (NASA MODIS)',
+    cloud: '☁️ Couverture nuageuse',
+    agri:  '🌱 Score agricole',
+  };
 
   leg.innerHTML = `<h4>${titles[currentLayer]}</h4>` +
     rows[currentLayer].map(([c,t]) =>
       `<div class="leg-row"><div class="leg-dot" style="background:${c}"></div>${t}</div>`
     ).join('');
 
-  src.innerHTML = 'Sources : Open-Meteo (ECMWF) · NASA MODIS · Estimation nuageuse (proxy simulé)';
+  src.innerHTML = 'Open-Meteo (ECMWF) · NASA MODIS · Proxy nuageuse simulé';
 }
 
-// ── MISE À JOUR DE LA PROGRESSION (partagée SSE + polling) ───────────────────
+// ── PROGRESSION (partagée SSE + polling) ──────────────────────────────────────
 function updateProgress(s) {
-  document.getElementById('progPct').textContent = `${s.progress}%`;
-  document.getElementById('progFill').style.width = `${s.progress}%`;
-  document.getElementById('progStep').textContent = s.step || '';
+  document.getElementById('progPct').textContent   = `${s.progress}%`;
+  document.getElementById('progFill').style.width  = `${s.progress}%`;
+  document.getElementById('progStep').textContent  = s.step || '';
 
   const idx = s.step_index || 0;
   for (let i = 1; i <= 4; i++) {
     const chip = document.getElementById(`chip${i}`);
     if (!chip) continue;
-    chip.className = 'step-chip' + (i < idx ? ' done' : i === idx ? ' active' : '');
+    chip.className = 'step-chip' +
+      (i < idx ? ' done' : i === idx ? ' active' : '');
   }
 
   const logEl = document.getElementById('progLog');
   if (s.log && s.log.length) {
     logEl.innerHTML = s.log.map(e =>
-      `<p><span>${e.ts}</span>${e.msg} <em style="color:#2e7d32">${e.pct}%</em></p>`
+      `<p><span>${e.ts}</span>${e.msg} <em style="color:var(--gold-d)">${e.pct}%</em></p>`
     ).join('');
     logEl.scrollTop = logEl.scrollHeight;
   }
-
-  // Afficher le mode du modèle (simulated / real_model)
-  if (s.model_status && s.model_status.mode) {
-    const modeEl = document.getElementById('progSource');
-    if (modeEl) {
-      const modeLabel = s.model_status.mode === 'real_model' ? '✅ real_model' : '⚠️ simulé';
-      modeEl.textContent = `Mode nuages : ${modeLabel} — ${s.model_status.note || ''}`;
-    }
-  }
 }
 
-// ── SSE (Server-Sent Events) — préféré au polling ─────────────────────────────
+// ── SSE ────────────────────────────────────────────────────────────────────────
 let _evtSource = null;
 
 function startSSE() {
-  if (!window.EventSource) {
-    // EventSource non supporté → fallback polling
-    startPoll();
-    return;
-  }
+  if (!window.EventSource) { startPoll(); return; }
   if (_evtSource) return;
-
   _evtSource = new EventSource(`${API}/senegal/stream`);
 
   _evtSource.onmessage = async (event) => {
@@ -465,64 +1053,43 @@ function startSSE() {
       const s = JSON.parse(event.data);
       updateProgress(s);
       if (s.status === 'done') {
-        stopSSE();
-        await loadMapData();
+        stopSSE(); await loadMapData();
       } else if (s.status === 'error') {
-        document.getElementById('progStep').textContent = `❌ Erreur : ${s.error}`;
+        document.getElementById('progStep').textContent = `❌ ${s.error}`;
         document.getElementById('reloadBtn').style.display = 'block';
         stopSSE();
       }
-    } catch (e) {
-      console.warn('SSE parse error:', e);
-    }
+    } catch {}
   };
-
-  _evtSource.onerror = () => {
-    // SSE déconnecté → fermer et basculer sur polling
-    stopSSE();
-    startPoll();
-  };
+  _evtSource.onerror = () => { stopSSE(); startPoll(); };
 }
-
 function stopSSE() {
   if (_evtSource) { _evtSource.close(); _evtSource = null; }
 }
 
-// ── POLLING (fallback si SSE non supporté ou si erreur SSE) ──────────────────
+// ── POLLING ────────────────────────────────────────────────────────────────────
 async function pollStatus() {
   try {
     const res = await fetch(`${API}/senegal/status`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const s = await res.json();
     updateProgress(s);
-    if (s.status === 'done') {
-      stopPoll();
-      await loadMapData();
-      return;
-    }
+    if (s.status === 'done') { stopPoll(); await loadMapData(); return; }
     if (s.status === 'error') {
-      document.getElementById('progStep').textContent = `❌ Erreur : ${s.error}`;
+      document.getElementById('progStep').textContent = `❌ ${s.error}`;
       document.getElementById('reloadBtn').style.display = 'block';
-      stopPoll();
-      return;
+      stopPoll(); return;
     }
   } catch (e) {
-    document.getElementById('progStep').textContent = `Connexion au backend... (${e.message})`;
+    document.getElementById('progStep').textContent = `Connexion backend… (${e.message})`;
   }
 }
-
-function stopPoll() {
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-}
-
-function startPoll() {
-  if (pollTimer) return;
-  pollTimer = setInterval(pollStatus, 1500);
-}
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+function startPoll() { if (!pollTimer) pollTimer = setInterval(pollStatus, 1500); }
 
 async function loadMapData() {
   try {
-    const res = await fetch(`${API}/senegal/map`);
+    const res  = await fetch(`${API}/senegal/map`);
     const json = await res.json();
     if (json.ready && json.points?.length) {
       senegalData = json.points;
@@ -532,13 +1099,12 @@ async function loadMapData() {
         document.getElementById('dataAge').textContent =
           `Mis à jour : ${new Date(json.done_at).toLocaleTimeString('fr-FR')}`;
       }
-      addMsg('bot', `✅ Données satellites chargées — ${senegalData.length} points, 14 régions. Clique sur une ville pour les détails.`);
+      addMsg('bot', `✅ Données satellites chargées — ${senegalData.length} points, 14 régions. Clique sur un point pour les détails.`);
     } else {
-      // Pas encore prêt, continuer à poller
       startPoll();
     }
   } catch (e) {
-    document.getElementById('progStep').textContent = `Erreur chargement carte : ${e.message}`;
+    document.getElementById('progStep').textContent = `Erreur : ${e.message}`;
     document.getElementById('reloadBtn').style.display = 'block';
   }
 }
@@ -549,46 +1115,45 @@ async function forceReload() {
   document.getElementById('progPct').textContent = '0%';
   document.getElementById('progFill').style.width = '0%';
   document.getElementById('progLog').innerHTML = '';
-  stopSSE();
-  stopPoll();
-  try {
-    await fetch(`${API}/senegal/reload`, { method: 'POST' });
-  } catch {}
-  // Reprendre avec SSE (fallback polling si nécessaire)
+  stopSSE(); stopPoll();
+  try { await fetch(`${API}/senegal/reload`, { method: 'POST' }); } catch {}
   setTimeout(() => startSSE(), 500);
 }
 
-// ── STATUS API ────────────────────────────────────────────────────────────────
+// ── STATUS ─────────────────────────────────────────────────────────────────────
 async function checkApiStatus() {
   try {
     const res = await fetch(`${API}/health`, { signal: AbortSignal.timeout(4000) });
     if (res.ok) {
       const d = await res.json();
-      document.getElementById('statusDot').classList.add('on');
-      document.getElementById('statusText').textContent =
-        d.ollama_ready ? 'API + LLM prêts' : 'API OK (LLM démarre…)';
+      const dot  = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      dot.classList.add('on');
+      dot.classList.remove('pulse');
+      text.textContent = d.ollama_ready ? 'API + LLM prêts' : 'API prête';
       return true;
     }
   } catch {}
-  document.getElementById('statusDot').classList.remove('on');
+  const dot = document.getElementById('statusDot');
+  dot.classList.remove('on');
+  dot.classList.add('pulse');
   document.getElementById('statusText').textContent = 'API hors ligne';
   return false;
 }
 
-// ── INIT ──────────────────────────────────────────────────────────────────────
+// ── INIT ───────────────────────────────────────────────────────────────────────
 (async () => {
   checkApiStatus();
   setInterval(checkApiStatus, 20000);
-  // Préférer SSE, fallback polling automatique si non supporté ou erreur
   startSSE();
 })();
 
-// ── CHAT ──────────────────────────────────────────────────────────────────────
+// ── CHAT ───────────────────────────────────────────────────────────────────────
 function setLang(btn) {
   document.querySelectorAll('.lang-tab').forEach(t => t.classList.remove('active'));
   btn.classList.add('active');
   currentLang = btn.dataset.lang;
-  const ph = { fr: 'Pose ta question...', wo: 'Bind sa laaj...', en: 'Ask your question...' };
+  const ph = { fr: 'Pose ta question…', wo: 'Bind sa laaj…', en: 'Ask your question…' };
   document.getElementById('userInput').placeholder = ph[currentLang];
 }
 
@@ -596,9 +1161,9 @@ function addMsg(role, html) {
   const box = document.getElementById('messages');
   const div = document.createElement('div');
   div.className = `msg ${role}`;
-  if (role === 'bot')      div.innerHTML  = `<span class="lbl">🤖 AgriBot</span>${html}`;
-  else if (role === 'thinking') div.innerHTML = '⏳ AgriBot réfléchit...';
-  else if (role === 'error')    div.innerHTML = `⚠️ ${html}`;
+  if (role === 'bot')           div.innerHTML  = `<span class="lbl">🌾 AgriBot</span>${html}`;
+  else if (role === 'thinking') div.innerHTML  = '⏳ AgriBot réfléchit…';
+  else if (role === 'error')    div.innerHTML  = `⚠️ ${html}`;
   else                          div.textContent = html;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
@@ -627,9 +1192,9 @@ async function sendMessage() {
       const d = await res.json();
       addMsg('bot', (d.response || d.answer || '').replace(/\n/g, '<br>'));
     }
-  } catch (e) {
+  } catch {
     th.remove();
-    addMsg('error', 'Impossible de joindre le backend.');
+    addMsg('error', 'Impossible de joindre le backend AgriAI.');
   }
   btn.disabled = false;
   inp.focus();
