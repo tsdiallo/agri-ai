@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgriAI - Assistant Agricole</title>
+
+  <!-- Leaflet (carte) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f1923;
+      color: #e8f5e9;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(90deg, #1b5e20, #2e7d32);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #4caf50;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    header h1 span { color: #a5d6a7; }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #a5d6a7;
+    }
+
+    .status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #ef5350;
+      animation: pulse 2s infinite;
+    }
+    .status-dot.online { background: #4caf50; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── MAIN LAYOUT ── */
+    main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── CARTE (gauche) ── */
+    .map-panel {
+      flex: 1.4;
+      display: flex;
+      flex-direction: column;
+      border-right: 2px solid #1b5e20;
+    }
+
+    .panel-title {
+      background: #132a13;
+      padding: 8px 16px;
+      font-size: 0.8rem;
+      color: #81c784;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      border-bottom: 1px solid #1b5e20;
+    }
+
+    #map {
+      flex: 1;
+    }
+
+    /* ── CHAT (droite) ── */
+    .chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 340px;
+      max-width: 460px;
+    }
+
+    /* Onglets langue */
+    .lang-tabs {
+      display: flex;
+      background: #132a13;
+      border-bottom: 1px solid #1b5e20;
+    }
+
+    .lang-tab {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: #81c784;
+      border: none;
+      background: transparent;
+      transition: background 0.2s;
+    }
+
+    .lang-tab.active {
+      background: #1b5e20;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .lang-tab:hover:not(.active) { background: #1a2f1a; }
+
+    /* Messages */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0f1f0f;
+    }
+
+    .messages::-webkit-scrollbar { width: 4px; }
+    .messages::-webkit-scrollbar-track { background: #0f1f0f; }
+    .messages::-webkit-scrollbar-thumb { background: #2e7d32; border-radius: 4px; }
+
+    .msg {
+      max-width: 88%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: #1b5e20;
+      color: #e8f5e9;
+      border-bottom-right-radius: 3px;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: #132a13;
+      border: 1px solid #2e7d32;
+      color: #c8e6c9;
+      border-bottom-left-radius: 3px;
+    }
+
+    .msg.bot .bot-label {
+      font-size: 0.72rem;
+      color: #4caf50;
+      font-weight: 600;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .msg.thinking {
+      align-self: flex-start;
+      background: #132a13;
+      border: 1px solid #2e7d32;
+      color: #81c784;
+      font-style: italic;
+      font-size: 0.82rem;
+    }
+
+    /* Message d'erreur */
+    .msg.error {
+      align-self: flex-start;
+      background: #3e1a1a;
+      border: 1px solid #c62828;
+      color: #ef9a9a;
+      font-size: 0.82rem;
+    }
+
+    /* Zone saisie */
+    .input-area {
+      padding: 12px;
+      background: #132a13;
+      border-top: 1px solid #1b5e20;
+      display: flex;
+      gap: 8px;
+    }
+
+    .input-area input {
+      flex: 1;
+      padding: 10px 14px;
+      background: #0f1923;
+      border: 1px solid #2e7d32;
+      border-radius: 8px;
+      color: #e8f5e9;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .input-area input::placeholder { color: #4a7a4a; }
+    .input-area input:focus { border-color: #4caf50; }
+
+    .input-area button {
+      padding: 10px 18px;
+      background: #2e7d32;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+
+    .input-area button:hover { background: #388e3c; }
+    .input-area button:disabled { background: #1b5e20; opacity: 0.5; cursor: not-allowed; }
+
+    /* ── CARTE : popup météo custom ── */
+    .leaflet-popup-content-wrapper {
+      background: #132a13 !important;
+      border: 1px solid #2e7d32 !important;
+      color: #c8e6c9 !important;
+      border-radius: 10px !important;
+    }
+    .leaflet-popup-tip { background: #132a13 !important; }
+    .leaflet-popup-content { margin: 10px 14px !important; }
+
+    .weather-popup h3 { color: #4caf50; margin-bottom: 6px; font-size: 1rem; }
+    .weather-popup .temp { font-size: 1.5rem; font-weight: 700; }
+    .weather-popup .details { font-size: 0.8rem; color: #81c784; margin-top: 4px; }
+    .weather-popup .ask-btn {
+      margin-top: 8px;
+      padding: 5px 12px;
+      background: #2e7d32;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      width: 100%;
+    }
+    .weather-popup .ask-btn:hover { background: #388e3c; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 700px) {
+      main { flex-direction: column; }
+      .map-panel { flex: none; height: 45vh; border-right: none; border-bottom: 2px solid #1b5e20; }
+      .chat-panel { max-width: 100%; min-width: 0; flex: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌾 Agri<span>AI</span></h1>
+  <div class="status-badge">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Connexion...</span>
+  </div>
+</header>
+
+<main>
+  <!-- ── CARTE ── -->
+  <div class="map-panel">
+    <div class="panel-title">🗺️ Carte météo interactive — Afrique de l'Ouest</div>
+    <div id="map"></div>
+  </div>
+
+  <!-- ── CHAT ── -->
+  <div class="chat-panel">
+    <div class="panel-title">💬 AgriBot</div>
+
+    <div class="lang-tabs">
+      <button class="lang-tab active" data-lang="fr" onclick="setLang(this)">🇫🇷 Français</button>
+      <button class="lang-tab" data-lang="wo" onclick="setLang(this)">🇸🇳 Wolof</button>
+      <button class="lang-tab" data-lang="en" onclick="setLang(this)">🇬🇧 English</button>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="msg bot">
+        <span class="bot-label">🤖 AgriBot</span>
+        Bonjour ! Je suis ton assistant agricole pour l'Afrique de l'Ouest.
+        Pose-moi une question sur les cultures, la météo ou les récoltes.
+        Tu peux aussi cliquer sur une ville sur la carte.
+      </div>
+    </div>
+
+    <div class="input-area">
+      <input
+        type="text"
+        id="userInput"
+        placeholder="Pose ta question..."
+        onkeydown="if(event.key==='Enter') sendMessage()"
+      />
+      <button onclick="sendMessage()" id="sendBtn">Envoyer</button>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────
+const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? 'http://localhost:8000'
+  : `http://${window.location.hostname}:8000`;
+
+let currentLang = 'fr';
+
+// Villes Afrique de l'Ouest
+const CITIES = [
+  { name: 'Dakar',        lat: 14.6925,  lon: -17.4467, country: '🇸🇳' },
+  { name: 'Bamako',       lat: 12.6392,  lon:  -8.0029, country: '🇲🇱' },
+  { name: 'Abidjan',      lat:  5.3600,  lon:  -4.0083, country: '🇨🇮' },
+  { name: 'Ouagadougou',  lat: 12.3714,  lon:  -1.5197, country: '🇧🇫' },
+  { name: 'Niamey',       lat: 13.5127,  lon:   2.1126, country: '🇳🇪' },
+  { name: 'Thiès',        lat: 14.7954,  lon: -16.9281, country: '🇸🇳' },
+  { name: 'Saint-Louis',  lat: 16.0179,  lon: -16.4896, country: '🇸🇳' },
+];
+
+const WEATHER_ICONS = {
+  sunny:  { icon: '☀️', color: '#FDD835' },
+  cloudy: { icon: '⛅', color: '#90A4AE' },
+  rainy:  { icon: '🌧️', color: '#42A5F5' },
+  storm:  { icon: '⛈️', color: '#7E57C2' },
+  wind:   { icon: '💨', color: '#80CBC4' },
+};
+
+// ── CARTE ───────────────────────────────────────────
+const map = L.map('map', {
+  center: [12.5, -7],
+  zoom: 5,
+  zoomControl: true,
+});
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap',
+  maxZoom: 18,
+}).addTo(map);
+
+// Marqueurs météo
+const cityMarkers = {};
+
+function getWeatherIcon(code) {
+  if (code <= 1) return WEATHER_ICONS.sunny;
+  if (code <= 3) return WEATHER_ICONS.cloudy;
+  if (code <= 67) return WEATHER_ICONS.rainy;
+  if (code <= 77) return WEATHER_ICONS.storm;
+  return WEATHER_ICONS.wind;
+}
+
+function createMarkerIcon(emoji, color) {
+  return L.divIcon({
+    html: `<div style="
+      font-size:28px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+      text-align:center;
+      line-height:1;
+    ">${emoji}</div>`,
+    className: '',
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+  });
+}
+
+async function loadCityWeather(city) {
+  try {
+    const res = await fetch(`${API_URL}/weather/${city.name.toLowerCase()}`);
+    if (!res.ok) throw new Error('API indisponible');
+    const data = await res.json();
+
+    const code = data.weather?.weathercode ?? 0;
+    const temp = data.weather?.temperature_2m ?? '--';
+    const humidity = data.weather?.relativehumidity_2m ?? '--';
+    const wind = data.weather?.windspeed_10m ?? '--';
+    const precip = data.weather?.precipitation ?? 0;
+    const wInfo = getWeatherIcon(code);
+
+    const marker = L.marker([city.lat, city.lon], {
+      icon: createMarkerIcon(wInfo.icon, wInfo.color)
+    }).addTo(map);
+
+    const popupHtml = `
+      <div class="weather-popup">
+        <h3>${city.country} ${city.name}</h3>
+        <div class="temp">${wInfo.icon} ${typeof temp === 'number' ? temp.toFixed(1) : temp}°C</div>
+        <div class="details">
+          💧 Humidité : ${humidity}%<br>
+          🌬️ Vent : ${wind} km/h<br>
+          🌧️ Précip. : ${precip} mm
+        </div>
+        <button class="ask-btn" onclick="askAboutCity('${city.name}', '${typeof temp === 'number' ? temp.toFixed(1) : temp}')">
+          💬 Demander des conseils
+        </button>
+      </div>`;
+
+    marker.bindPopup(popupHtml, { maxWidth: 220 });
+    cityMarkers[city.name] = { marker, data };
+
+  } catch (e) {
+    // Météo non dispo, marqueur basique
+    const marker = L.marker([city.lat, city.lon], {
+      icon: createMarkerIcon('📍', '#4caf50')
+    }).addTo(map);
+    marker.bindPopup(`<div class="weather-popup"><h3>${city.country} ${city.name}</h3><div class="details">Données indisponibles</div></div>`);
+  }
+}
+
+// Charger toutes les villes
+CITIES.forEach(city => loadCityWeather(city));
+
+// ── STATUS API ───────────────────────────────────────
+async function checkApiStatus() {
+  try {
+    const res = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(3000) });
+    if (res.ok) {
+      document.getElementById('statusDot').classList.add('online');
+      document.getElementById('statusText').textContent = 'API connectée';
+      return true;
+    }
+  } catch {}
+  document.getElementById('statusDot').classList.remove('online');
+  document.getElementById('statusText').textContent = 'API hors ligne';
+  return false;
+}
+
+checkApiStatus();
+setInterval(checkApiStatus, 15000);
+
+// ── CHAT ─────────────────────────────────────────────
+function setLang(btn) {
+  document.querySelectorAll('.lang-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  currentLang = btn.dataset.lang;
+  const placeholders = {
+    fr: 'Pose ta question en français...',
+    wo: 'Bind sa laaj ci wolof...',
+    en: 'Ask your question in English...',
+  };
+  document.getElementById('userInput').placeholder = placeholders[currentLang];
+}
+
+function appendMessage(role, text) {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.classList.add('msg', role);
+  if (role === 'bot') {
+    div.innerHTML = `<span class="bot-label">🤖 AgriBot</span>${escapeHtml(text)}`;
+  } else if (role === 'thinking') {
+    div.innerHTML = '⏳ AgriBot réfléchit...';
+  } else if (role === 'error') {
+    div.innerHTML = `⚠️ ${escapeHtml(text)}`;
+  } else {
+    div.textContent = text;
+  }
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+  return div;
+}
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>');
+}
+
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const btn = document.getElementById('sendBtn');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  btn.disabled = true;
+
+  appendMessage('user', text);
+  const thinking = appendMessage('thinking', '');
+
+  try {
+    const res = await fetch(`${API_URL}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, lang: currentLang }),
+    });
+
+    thinking.remove();
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      appendMessage('error', err.detail || `Erreur ${res.status}`);
+    } else {
+      const data = await res.json();
+      const answer = data.response || data.answer || data.message || JSON.stringify(data);
+      appendMessage('bot', answer);
+    }
+  } catch (e) {
+    thinking.remove();
+    appendMessage('error', 'Impossible de joindre le backend. Lance ./start.sh et réessaie.');
+  }
+
+  btn.disabled = false;
+  input.focus();
+}
+
+function askAboutCity(city, temp) {
+  const questions = {
+    fr: `Quelles cultures recommandes-tu à ${city} avec une température de ${temp}°C en ce moment ?`,
+    wo: `Fanaan yi lan la gëna ñuul ci ${city} ak ${temp}°C ?`,
+    en: `What crops do you recommend in ${city} with ${temp}°C right now?`,
+  };
+  document.getElementById('userInput').value = questions[currentLang];
+  document.getElementById('userInput').focus();
+  // Fermer le popup
+  map.closePopup();
+}
+</script>
+</body>
+</html>

@@ -94,6 +94,7 @@ start_docker_services() {
     echo -e "${GREEN}  Backend prêt sur http://localhost:8000${NC}"
     echo -e "${GREEN}  Ollama prêt sur http://localhost:11434${NC}"
     echo -e "${GREEN}  Docs API : http://localhost:8000/docs${NC}"
+    echo -e "${GREEN}  Frontend  : http://localhost:3000${NC}"
 }
 
 # ─── Lancement de l'app Flutter ─────────────────────
@@ -130,6 +131,7 @@ print_summary() {
     echo -e "${GREEN}${BOLD}  AgriAI est lancé !${NC}"
     echo -e "${BOLD}══════════════════════════════════════${NC}"
     echo ""
+    echo -e "  Frontend     →  ${BLUE}http://localhost:3000${NC}  ← ouvre ça dans ton navigateur"
     echo -e "  API Backend  →  ${BLUE}http://localhost:8000${NC}"
     echo -e "  Docs Swagger →  ${BLUE}http://localhost:8000/docs${NC}"
     echo -e "  Ollama LLM   →  ${BLUE}http://localhost:11434${NC}"
