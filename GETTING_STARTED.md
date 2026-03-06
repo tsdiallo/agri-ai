@@ -1,153 +1,133 @@
-# 🚀 Guide de Démarrage - AgriAI
+# Guide de démarrage - AgriAI
 
 ## Prérequis
 
-| Logiciel | Installation |
-|----------|-------------|
-| Python | 3.10+ |
-| Ollama | [ollama.com](https://ollama.com) |
-| Git | - |
+| Logiciel | Version min | Lien |
+|----------|-------------|------|
+| Docker Desktop | 24+ | [docs.docker.com](https://docs.docker.com/get-docker/) |
+| Git | - | - |
+| Flutter *(optionnel, app mobile)* | 3.2+ | [flutter.dev](https://flutter.dev/docs/get-started/install) |
 
-## Installation
+---
 
-### 1. Cloner le projet
+## Installation (une seule fois)
 
 ```bash
 git clone https://github.com/tsdiallo/agri-ai.git
 cd agri-ai
-```
-
-### 2. Installer Ollama
-
-```bash
-# macOS / Linux
-curl -fsSL https://ollama.com/install.sh | sh
-
-# Windows (WSL)
-```
-
-### 3. Télécharger le modèle
-
-```bash
-ollama pull llama3.2
-```
-
-### 4. Installer les dépendances
-
-```bash
-cd backend
-pip install -r requirements.txt
+chmod +x start.sh
 ```
 
 ---
 
-## Utilisation
+## Lancement
 
-### Option 1: CLI Chatbot
-
-```bash
-python backend/agrichat.py
-```
-
-**Exemple:**
-```
-🌾 AgriBot - Assistant agricole pour l'Afrique de l'Ouest
-Tapez 'quit' pour quitter
-
-Vous: Quand dois-je planter le mil?
-AgriBot: Le mil se plante...
-```
-
-### Option 2: API FastAPI
+### Tout lancer en une commande
 
 ```bash
-# Lancer le serveur
-cd backend
-python api.py
-
-# L'API sera disponible sur http://localhost:8000
+./start.sh
 ```
 
-**Endpoints:**
+Ce script démarre automatiquement :
+- **Ollama** — le modèle LLM `llama3.2` (téléchargé au 1er lancement)
+- **Backend FastAPI** — l'API sur le port 8000
 
-| Endpoint | Description |
-|---------|-------------|
-| `GET /` | Welcome |
-| `GET /health` | Vérifier status |
-| `GET /weather/{city}` | Météo d'une ville |
-| `POST /chat` | Poser une question |
-| `GET /recommend/{city}` | Recommandations cultures |
-
-**Exemples:**
+### Avec l'app mobile Flutter
 
 ```bash
-# Météo à Dakar
+./start.sh --mobile
+```
+
+Lance en plus l'application Flutter sur ton émulateur ou téléphone connecté.
+
+---
+
+## Accès aux services
+
+| Service | URL |
+|---------|-----|
+| API Backend | http://localhost:8000 |
+| Documentation API (Swagger) | http://localhost:8000/docs |
+| Ollama LLM | http://localhost:11434 |
+
+---
+
+## Commandes utiles
+
+```bash
+./start.sh            # Lancer backend + Ollama
+./start.sh --mobile   # Lancer backend + Ollama + Flutter
+./start.sh --stop     # Arrêter tous les services
+./start.sh --logs     # Voir les logs en temps réel
+./start.sh --reset    # Tout supprimer et repartir de zéro
+```
+
+---
+
+## Tester l'API
+
+```bash
+# Vérifier que l'API est en ligne
+curl http://localhost:8000/health
+
+# Météo d'une ville
 curl http://localhost:8000/weather/dakar
 
-# Recommandations
+# Recommandations de cultures
 curl http://localhost:8000/recommend/dakar
 
-# Chat
+# Poser une question au chatbot
 curl -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
-  -d '{"message": "Quand planter le mil?"}'
+  -d '{"message": "Quand planter le mil a Dakar ?"}'
 ```
 
 ---
 
-## Collecte de données météo
+## Endpoints API
 
-### Lancer la collecte
-
-```bash
-python data/collect_weather.py
-```
-
-Cela collectera les données pour :
-- Dakar
-- Bamako
-- Abidjan
-- Ouagadougou
-- Niamey
-- Thiès
-- Saint-Louis
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| GET | `/` | Page d'accueil |
+| GET | `/health` | Statut de l'API |
+| GET | `/weather/{ville}` | Météo d'une ville |
+| POST | `/chat` | Poser une question |
+| GET | `/recommend/{ville}` | Recommandations cultures |
 
 ---
 
 ## Villes supportées
 
-| Ville | Latitude | Longitude |
-|-------|----------|-----------|
-| Dakar | 14.6925 | -17.4467 |
-| Bamako | 12.6392 | -8.0029 |
-| Abidjan | 5.3600 | -4.0083 |
-| Ouagadougou | 12.3714 | -1.5197 |
-| Niamey | 13.5127 | 2.1126 |
-| Thiès | 14.7954 | -16.9281 |
-| Saint-Louis | 16.0179 | -16.4896 |
+Dakar · Bamako · Abidjan · Ouagadougou · Niamey · Thiès · Saint-Louis
 
 ---
 
-## Prochaines étapes
+## Problèmes fréquents
 
-- [ ] Ajouter plus de villes
-- [ ] Intégrer U-Net pour analyse satellite
-- [ ] Ajouter le support wolof
-- [ ] Créer l'app mobile Flutter
-- [ ] Déployer sur un serveur
+**Docker n'est pas lancé**
+```
+[ERREUR] Docker n'est pas lancé.
+```
+Lance Docker Desktop puis réessaie.
+
+**Le backend ne démarre pas**
+```bash
+./start.sh --logs   # Voir ce qui bloque
+```
+
+**Repartir de zéro (containers corrompus)**
+```bash
+./start.sh --reset
+./start.sh
+```
+
+**Port 8000 déjà utilisé**
+```bash
+# Trouver et tuer le processus qui bloque
+lsof -i :8000
+kill -9 <PID>
+```
 
 ---
 
-## Coût
-
-| Composant | Coût |
-|-----------|------|
-| Ollama (local) | Gratuit |
-| Open-Meteo | Gratuit |
-| Serveur (optionnel) | 20-50€/mois |
-
-**Total: ~20-50€/mois** (si hébergé)
-
----
-
-*AgriAI - Développé avec 💥 par Sadou*
+*AgriAI — Développé par Sadou*
