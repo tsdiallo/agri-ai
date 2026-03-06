@@ -186,9 +186,9 @@ class _MapInfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: AppTheme.surface1.withOpacity(0.92),
+        color: AppTheme.surface1.withValues(alpha:0.92),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.gold.withOpacity(0.3), width: 1),
+        border: Border.all(color: AppTheme.gold.withValues(alpha:0.3), width: 1),
         boxShadow: AppTheme.softShadow,
       ),
       child: Row(
@@ -219,9 +219,9 @@ class _ZoomControls extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface1.withOpacity(0.92),
+        color: AppTheme.surface1.withValues(alpha:0.92),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.gold.withOpacity(0.25)),
+        border: Border.all(color: AppTheme.gold.withValues(alpha:0.25)),
         boxShadow: AppTheme.softShadow,
       ),
       child: Column(
@@ -259,9 +259,9 @@ class _RefreshButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface1.withOpacity(0.92),
+        color: AppTheme.surface1.withValues(alpha:0.92),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.gold.withOpacity(0.25)),
+        border: Border.all(color: AppTheme.gold.withValues(alpha:0.25)),
         boxShadow: AppTheme.softShadow,
       ),
       child: InkWell(
@@ -296,15 +296,15 @@ class _WeatherBottomSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface1,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: AppTheme.gold.withOpacity(0.2), width: 1),
+        border: Border.all(color: AppTheme.gold.withValues(alpha:0.2), width: 1),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.gold.withOpacity(0.12),
+            color: AppTheme.gold.withValues(alpha:0.12),
             blurRadius: 30,
             spreadRadius: 2,
           ),
           BoxShadow(
-            color: Colors.black.withOpacity(0.7),
+            color: Colors.black.withValues(alpha:0.7),
             blurRadius: 20,
           ),
         ],
@@ -339,7 +339,7 @@ class _WeatherBottomSheet extends StatelessWidget {
                         gradient: AppTheme.cardGradient,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppTheme.gold.withOpacity(0.35),
+                          color: AppTheme.gold.withValues(alpha:0.35),
                           width: 1.5,
                         ),
                       ),
@@ -399,7 +399,7 @@ class _WeatherBottomSheet extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppTheme.surface2,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.gold.withOpacity(0.1)),
+                    border: Border.all(color: AppTheme.gold.withValues(alpha:0.1)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -509,7 +509,7 @@ class _LoadingMarker extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppTheme.surface2,
-        border: Border.all(color: AppTheme.gold.withOpacity(0.4)),
+        border: Border.all(color: AppTheme.gold.withValues(alpha:0.4)),
       ),
       child: const Padding(
         padding: EdgeInsets.all(10),
@@ -532,8 +532,8 @@ class _ErrorMarker extends StatelessWidget {
       height: 44,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.red.withOpacity(0.15),
-        border: Border.all(color: Colors.red.withOpacity(0.5)),
+        color: Colors.red.withValues(alpha:0.15),
+        border: Border.all(color: Colors.red.withValues(alpha:0.5)),
       ),
       child: const Icon(Icons.wifi_off_rounded, color: Colors.red, size: 20),
     );

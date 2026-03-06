@@ -85,7 +85,7 @@ class _PremiumHeader extends ConsumerWidget {
               borderRadius: BorderRadius.circular(10),
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.gold.withOpacity(0.4),
+                  color: AppTheme.gold.withValues(alpha:0.4),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -154,7 +154,7 @@ class _LanguageButton extends ConsumerWidget {
       color: AppTheme.surface2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: AppTheme.gold.withOpacity(0.25)),
+        side: BorderSide(color: AppTheme.gold.withValues(alpha:0.25)),
       ),
       onSelected: (lang) =>
           ref.read(selectedLanguageProvider.notifier).state = lang,
@@ -168,7 +168,7 @@ class _LanguageButton extends ConsumerWidget {
         decoration: BoxDecoration(
           color: AppTheme.surface3,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.gold.withOpacity(0.3)),
+          border: Border.all(color: AppTheme.gold.withValues(alpha:0.3)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -229,15 +229,15 @@ class _FloatingNavBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.surface1,
           borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: AppTheme.gold.withOpacity(0.22), width: 1),
+          border: Border.all(color: AppTheme.gold.withValues(alpha:0.22), width: 1),
           boxShadow: [
             BoxShadow(
-              color: AppTheme.gold.withOpacity(0.12),
+              color: AppTheme.gold.withValues(alpha:0.12),
               blurRadius: 24,
               spreadRadius: 1,
             ),
             BoxShadow(
-              color: Colors.black.withOpacity(0.6),
+              color: Colors.black.withValues(alpha:0.6),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -260,7 +260,7 @@ class _FloatingNavBar extends StatelessWidget {
                     boxShadow: selected
                         ? [
                             BoxShadow(
-                              color: AppTheme.gold.withOpacity(0.35),
+                              color: AppTheme.gold.withValues(alpha:0.35),
                               blurRadius: 12,
                               spreadRadius: 1,
                             )

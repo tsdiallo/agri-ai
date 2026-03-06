@@ -37,7 +37,7 @@ class ChatBubble extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.gold.withOpacity(0.3),
+                    color: AppTheme.gold.withValues(alpha:0.3),
                     blurRadius: 8,
                   ),
                 ],
@@ -69,13 +69,13 @@ class ChatBubble extends StatelessWidget {
                     ? null
                     : Border.all(
                         color: isError
-                            ? Colors.red.withOpacity(0.4)
-                            : AppTheme.gold.withOpacity(0.1),
+                            ? Colors.red.withValues(alpha:0.4)
+                            : AppTheme.gold.withValues(alpha:0.1),
                         width: 1,
                       ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.25),
+                    color: Colors.black.withValues(alpha:0.25),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -117,8 +117,8 @@ class ChatBubble extends StatelessWidget {
                     _formatTime(message.timestamp),
                     style: TextStyle(
                       color: isUser
-                          ? AppTheme.black.withOpacity(0.5)
-                          : Colors.grey.withOpacity(0.6),
+                          ? AppTheme.black.withValues(alpha:0.5)
+                          : Colors.grey.withValues(alpha:0.6),
                       fontSize: 10,
                     ),
                   ),
@@ -194,7 +194,7 @@ class _LoadingBubbleState extends State<_LoadingBubble>
                 bottomRight: Radius.circular(18),
                 bottomLeft: Radius.circular(4),
               ),
-              border: Border.all(color: AppTheme.gold.withOpacity(0.1)),
+              border: Border.all(color: AppTheme.gold.withValues(alpha:0.1)),
             ),
             child: AnimatedBuilder(
               animation: _ctrl,
@@ -214,7 +214,7 @@ class _LoadingBubbleState extends State<_LoadingBubble>
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: AppTheme.gold.withOpacity(opacity),
+                          color: AppTheme.gold.withValues(alpha:opacity),
                           shape: BoxShape.circle,
                         ),
                       ),

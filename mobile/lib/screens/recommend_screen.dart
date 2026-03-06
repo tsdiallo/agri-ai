@@ -85,12 +85,12 @@ class _CityScrollSelector extends StatelessWidget {
                 border: Border.all(
                   color: isSelected
                       ? Colors.transparent
-                      : AppTheme.gold.withOpacity(0.2),
+                      : AppTheme.gold.withValues(alpha:0.2),
                 ),
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: AppTheme.gold.withOpacity(0.3),
+                          color: AppTheme.gold.withValues(alpha:0.3),
                           blurRadius: 8,
                         )
                       ]
@@ -204,7 +204,7 @@ class _SectionHeader extends StatelessWidget {
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-            color: color.withOpacity(0.12),
+            color: color.withValues(alpha:0.12),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, color: color, size: 18),
@@ -234,9 +234,9 @@ class _AlertCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.orange.withOpacity(0.08),
+        color: Colors.orange.withValues(alpha:0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.orange.withOpacity(0.3)),
+        border: Border.all(color: Colors.orange.withValues(alpha:0.3)),
       ),
       child: Row(
         children: [
@@ -285,7 +285,7 @@ class _CropCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surface3,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.gold.withOpacity(0.3)),
+                border: Border.all(color: AppTheme.gold.withValues(alpha:0.3)),
               ),
               child: Center(
                 child: Text(emoji, style: const TextStyle(fontSize: 22)),
@@ -319,9 +319,9 @@ class _CropCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: AppTheme.gold.withOpacity(0.08),
+                        color: AppTheme.gold.withValues(alpha:0.08),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.gold.withOpacity(0.15)),
+                        border: Border.all(color: AppTheme.gold.withValues(alpha:0.15)),
                       ),
                       child: Text(
                         data['advice'] as String,
@@ -445,7 +445,7 @@ class _CropCalendar extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: fg.withOpacity(0.3)),
+          border: Border.all(color: fg.withValues(alpha:0.3)),
         ),
         child: Text(
           text,
@@ -505,7 +505,7 @@ class _ErrorState extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
+                color: Colors.red.withValues(alpha:0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.wifi_off_rounded, color: Colors.red, size: 30),

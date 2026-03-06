@@ -46,27 +46,27 @@ class AppTheme {
 
   // ── BoxShadows ────────────────────────────────────────────────────────────
   static List<BoxShadow> get goldGlow => [
-    BoxShadow(color: gold.withOpacity(0.25), blurRadius: 18, spreadRadius: 1),
-    BoxShadow(color: gold.withOpacity(0.10), blurRadius: 40, spreadRadius: 4),
+    BoxShadow(color: gold.withValues(alpha:0.25), blurRadius: 18, spreadRadius: 1),
+    BoxShadow(color: gold.withValues(alpha:0.10), blurRadius: 40, spreadRadius: 4),
   ];
 
   static List<BoxShadow> get softShadow => [
-    BoxShadow(color: Colors.black.withOpacity(0.6), blurRadius: 12, offset: const Offset(0, 4)),
+    BoxShadow(color: Colors.black.withValues(alpha:0.6), blurRadius: 12, offset: const Offset(0, 4)),
   ];
 
   // ── Decorations ────────────────────────────────────────────────────────────
   static BoxDecoration glassCard({double radius = 16, double borderOpacity = 0.18}) =>
       BoxDecoration(
-        color: surface1.withOpacity(0.92),
+        color: surface1.withValues(alpha:0.92),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: gold.withOpacity(borderOpacity), width: 1),
+        border: Border.all(color: gold.withValues(alpha:borderOpacity), width: 1),
         boxShadow: softShadow,
       );
 
   static BoxDecoration goldBorderCard({double radius = 16}) => BoxDecoration(
     gradient: cardGradient,
     borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: gold.withOpacity(0.22), width: 1),
+    border: Border.all(color: gold.withValues(alpha:0.22), width: 1),
     boxShadow: softShadow,
   );
 
@@ -108,7 +108,7 @@ class AppTheme {
           color: surface1,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: gold.withOpacity(0.12)),
+            side: BorderSide(color: gold.withValues(alpha:0.12)),
           ),
           elevation: 0,
           margin: EdgeInsets.zero,
@@ -122,7 +122,7 @@ class AppTheme {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: BorderSide(color: gold.withOpacity(0.15), width: 1),
+            borderSide: BorderSide(color: gold.withValues(alpha:0.15), width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
@@ -146,8 +146,8 @@ class AppTheme {
         ),
         chipTheme: ChipThemeData(
           backgroundColor: surface3,
-          selectedColor: gold.withOpacity(0.2),
-          side: BorderSide(color: gold.withOpacity(0.35)),
+          selectedColor: gold.withValues(alpha:0.2),
+          side: BorderSide(color: gold.withValues(alpha:0.35)),
           labelStyle: const TextStyle(color: white, fontSize: 12),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

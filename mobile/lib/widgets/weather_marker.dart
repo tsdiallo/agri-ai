@@ -92,7 +92,7 @@ class _WeatherMarkerState extends State<WeatherMarker>
                           border: Border.all(
                             color: selected
                                 ? AppTheme.gold
-                                : glow.withOpacity(_ringAnim.value),
+                                : glow.withValues(alpha:_ringAnim.value),
                             width: selected ? 2.5 : 1.5,
                           ),
                         ),
@@ -111,8 +111,8 @@ class _WeatherMarkerState extends State<WeatherMarker>
                           boxShadow: [
                             BoxShadow(
                               color: selected
-                                  ? AppTheme.gold.withOpacity(0.5)
-                                  : glow.withOpacity(0.3),
+                                  ? AppTheme.gold.withValues(alpha:0.5)
+                                  : glow.withValues(alpha:0.3),
                               blurRadius: 12,
                               spreadRadius: 1,
                             ),
@@ -147,10 +147,10 @@ class _WeatherMarkerState extends State<WeatherMarker>
                     decoration: BoxDecoration(
                       color: selected
                           ? AppTheme.gold
-                          : AppTheme.surface1.withOpacity(0.9),
+                          : AppTheme.surface1.withValues(alpha:0.9),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: AppTheme.gold.withOpacity(selected ? 0 : 0.4),
+                        color: AppTheme.gold.withValues(alpha:selected ? 0 : 0.4),
                         width: 0.8,
                       ),
                     ),

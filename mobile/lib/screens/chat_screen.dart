@@ -307,7 +307,7 @@ class _SuggestionRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surface3,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.gold.withOpacity(0.3)),
+                border: Border.all(color: AppTheme.gold.withValues(alpha:0.3)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -373,7 +373,7 @@ class _InputBar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppTheme.surface3,
                 borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: AppTheme.gold.withOpacity(0.2)),
+                border: Border.all(color: AppTheme.gold.withValues(alpha:0.2)),
               ),
               child: TextField(
                 controller: controller,
@@ -439,7 +439,7 @@ class _IconBtn extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppTheme.surface3,
             shape: BoxShape.circle,
-            border: Border.all(color: AppTheme.gold.withOpacity(0.2)),
+            border: Border.all(color: AppTheme.gold.withValues(alpha:0.2)),
           ),
           child: Icon(icon, color: AppTheme.gold, size: 20),
         ),
@@ -464,7 +464,7 @@ class _SendBtn extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: AppTheme.gold.withOpacity(0.4),
+              color: AppTheme.gold.withValues(alpha:0.4),
               blurRadius: 10,
               offset: const Offset(0, 2),
             ),

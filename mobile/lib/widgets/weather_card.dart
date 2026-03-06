@@ -41,7 +41,7 @@ class WeatherCard extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: AppTheme.surface3,
                     border: Border.all(
-                      color: AppTheme.gold.withOpacity(0.3),
+                      color: AppTheme.gold.withValues(alpha:0.3),
                       width: 1.5,
                     ),
                   ),
