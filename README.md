@@ -1,241 +1,260 @@
 # 🌾 AgriAI - Assistant Vocal pour Farmers
 
-> **Version Finale** - Abonnement simple, design premium
+> **L'IA agricole accessible à tous les farmers d'Afrique de l'Ouest**
+
+---
+
+## 🎯 Le Problème
+
+- La plupart des farmers au Sénégal sont **analphabètes**
+- Ils ont besoin de **conseils pratiques** en wolof
+- Ils n'ont pas accès à des informations sur la météo, les semis, les récoltes
+
+## 💡 Notre Solution
+
+Un **assistant vocal** qui :
+- ✅ Donne des conseils en **voix** (français + wolof)
+- ✅ Dit **quand semer**, **quoi cultiver**, **comment**
+- ✅ Envoie des **alertes** (pluie, chaleur, parasites)
+- ✅ Donne une **todo list** quotidienne
+- ✅ Fonctionne **sans internet** (offline)
 
 ---
 
 ## 💰 Abonnement
 
-| Plan | Prix | Description |
-|------|------|-------------|
-| **Farmer** | **5000 XOF/mois** | Accès complet |
+| Plan | Prix |
+|------|------|
+| **Farmer** | **5000 XOF/mois** |
 
 **Tout est inclus :**
-- ✅ Conseils quotidiens (voix + texte)
-- ✅ Alertes météo
-- ✅ Todo list
-- ✅ Prédictions semis/récolte
-- ✅ Support par voix
-
----
-
-## 🎙️ Mode Vocal + Texte
-
-### Pourquoi les deux ?
-
-| Profile | Utilise |
-|---------|----------|
-| **Analphabète** | 🎙️ Voix seulement |
-| **Semi-lettré** | 🎙️ Voix + 📝 Texte |
-| **Lettré** | 📝 Texte + 🎙️ Voix |
-
-### Interface
-
-```
-┌─────────────────────────────────────────┐
-│                                         │
-│            🎙️ 45 sec                     │
-│     ━━━━━━━━━━━━━━━━━━━━━━             │
-│              ⏸️ ▶️ 🔊                   │
-│                                         │
-│  ┌─────────────────────────────────┐   │
-│  │  Texte (optionnel)             │   │
-│  │  "Il faut semer le mil         │   │
-│  │  demain si vous avez..."        │   │
-│  └─────────────────────────────────┘   │
-│                                         │
-│  [🔄 Répéter] [📝 Texte] [⏭️ Suivant]  │
-└─────────────────────────────────────────┘
-```
+- Conseils quotidiens (voix + texte)
+- Alertes météo
+- Todo list
+- Prédictions semis/récolte
+- Support par voix
 
 ---
 
 ## 🎨 Design Premium
 
-### Palette de Couleurs
+| Couleur | Usage |
+|---------|-------|
+| Noir `#0A0A0A` | Fond principal |
+| Blanc `#FFFFFF` | Texte |
+| Or `#D4AF37` | Accents, boutons |
 
-| Couleur | Code | Usage |
-|---------|------|-------|
-| **Noir** | `#0A0A0A` | Fond principal |
-| **Blanc** | `#FFFFFF` | Texte |
-| **Or Doré** | `#D4AF37` | Accents, boutons |
-| **Or Clair** | `#F5E6A3` | Survol |
-| **Gris** | `#2A2A2A` | Cartes |
+**Sobre, moderne, élégant** ✨
 
-### Style
+---
 
-- **Sobre** : Minimaliste, pas de fioritures
-- **Premium** : Or sur noir = élégance
-- **Moderne** : Coins arrondis, animations fluides
+## 🎙️ Fonctionnalités
 
-### Mockup
+### 1. Assistant Vocal
+- **Voix** : Français + Wolof
+- **Texte** : Optionnel
+- **Offline** : Fonctionne sans internet
+
+### 2. Prédictions Agricoles
+- **Quand semer** : Date optimale
+- **Quelle semence** : Mil, sorgho, arachide
+- **Quel engrais** : Quantité selon sol
+- **Risques** : Maladies, sécheresse
+
+### 3. Todo List Quotidienne
+```
+✅ AUJOURD'HUI:
+1. Préparer le terrain
+2. Acheter semences
+3. Arroser
+
+⚠️ SURVEILLER:
+- Pluie demain
+```
+
+### 4. Alertes Automatiques
+| Alerte | Action |
+|--------|--------|
+| 🌧️ Pluie | Reporter semis |
+| 🔥 Canicule | Arroser |
+| 🦟 Parasites | Traiter |
+
+---
+
+## 🏗️ Architecture Technique
 
 ```
+                    FARMER
+                        │
+           ┌──────────┴──────────┐
+           │   WHATSAPP / APPEL   │
+           └──────────┬────────────┘
+                        │
+                        ▼
 ┌─────────────────────────────────────────┐
-│  🌾 AGRI AI                            │
-│  ═══════════════════                   │
-│                                         │
-│  ┌─────────────────────────────────┐   │
-│  │                                 │   │
-│  │     [🎙️] Bonjour!             │   │
-│  │     Je suis AgriBot            │   │
-│  │                                 │   │
-│  │     🎙️ 32 sec                 │   │
-│  │     ════════════               │   │
-│  │     🔊 Volume                   │   │
-│  │                                 │   │
-│  └─────────────────────────────────┘   │
-│                                         │
-│  ┌─────────────────────────────────┐   │
-│  │ 📋 MA TÂCHE DU JOUR            │   │
-│  │ ─────────────────────────────    │   │
-│  │ ☐ Acheter semences mil        │   │
-│  │ ☐ Préparer terrain            │   │
-│  │ ☐ Vérifier engrais            │   │
-│  └─────────────────────────────────┘   │
-│                                         │
-│         [◀] [▶] [⏸️]                    │
-│                                         │
-│  ┌─────────────────────────────────┐   │
-│  │ 💧 Météo: 25°C ☀️              │   │
-│  │ 🌱 Conseils: Semez demain      │   │
-│  └─────────────────────────────────┘   │
-│                                         │
-│  ⚙️                                 5000FCFA/mois
-└─────────────────────────────────────────┘
+│            FASTAPI BACKEND                │
+│  ┌─────────────┐  ┌────────────────┐  │
+│  │  OLLAMA     │  │   TTS (Coqui)  │  │
+│  │  (Chat)     │  │   (Voix)       │  │
+│  └─────────────┘  └────────────────┘  │
+│  ┌─────────────┐  ┌────────────────┐  │
+│  │  PRÉDICTIONS│  │  TODO LISTS   │  │
+│  └─────────────┘  └────────────────┘  │
+└────────────────┬────────────────────────┘
+                 │
+    ┌────────────┼────────────┐
+    ▼            ▼            ▼
+OPEN-METEO   COPERNICUS   FAO/ISRIC
+(Météo)      (Satellites)  (Sols)
 ```
 
 ---
 
-## ♿ Accessibilité
-
-### Pour tous
-
-| Feature | Description |
-|---------|-------------|
-| **Gros boutons** | Minimum 60x60px |
-| **Contrastes** | Noir/or blanc = lisibilité |
-| **Voix** | Pour analphabètes |
-| **Textes grands** | Police 18px minimum |
-
-### Pour difficultés
-
-| Situation | Solution |
-|-----------|----------|
-| **Malvoyants** | Tout par voix |
-| **Moteurs** | Commandes vocales |
-| **Analphabètes** | Voix seulement |
-| ** Seniors** | Interface simplifiée |
-
----
-
-## 📱 Interface Simple
-
-### Écran Principal (3 boutons)
+## 📁 Structure du Projet
 
 ```
-┌─────────────────────────────────────────┐
-│              🌾 AGRI AI                 │
-│                                         │
-│         ═══════════════                  │
-│                                         │
-│     ┌─────────────────────────────┐      │
-│     │                           │      │
-│     │      🎙️ CLIQUER          │      │
-│     │      POUR ÉCOUTER        │      │
-│     │                           │      │
-│     │      [J'écoute]           │      │
-│     └─────────────────────────────┘      │
-│                                         │
-│  ┌───────────────┐ ┌───────────────┐    │
-│  │   📋 TÂCHES  │ │  💧 MÉTÉO   │    │
-│  └───────────────┘ └───────────────┘    │
-│                                         │
-│              ⚙️ 5000FCFA/mois          │
-└─────────────────────────────────────────┘
-```
-
-### Après clic
-
-```
-┌─────────────────────────────────────────┐
-│  🌾 AGRI AI          ⏸️ Arrêter        │
-│                                         │
-│  ┌─────────────────────────────────┐    │
-│  │ 🎙️                             │    │
-│  │                                 │    │
-│  │ "Bonjouribouaye!               │    │
-│  │                                 │    │
-│  │ Aujourd'hui, il fait 25°C.    │    │
-│  │ C'est le bon moment pour      │    │
-│  │ semer le mil si vous avez     │    │
-│  │ préparé votre terrain."        │    │
-│  │                                 │    │
-│  │ ⏱️ 45 secondes                │    │
-│  │ ████████████░░░░░░            │    │
-│  └─────────────────────────────────┘    │
-│                                         │
-│  [🔄 Répéter] [📝 Texte] [⏭️ Suivant]  │
-│                                         │
-│  💡 CONSEIL DU JOUR:                    │
-│  Achetez vos semences demain            │
-│  avant la pluie!                        │
-└─────────────────────────────────────────┘
+agri-ai/
+├── README.md              # Ce fichier
+├── GETTING_STARTED.md    # Guide de démarrage
+├── DEPLOY.md            # Guide de déploiement
+├── backend/
+│   ├── api.py           # API FastAPI
+│   ├── agrichat.py     # Chatbot CLI
+│   └── requirements.txt
+├── data/
+│   ├── collect_weather.py    # Collecte météo
+│   ├── free-data-sources.md # Sources données
+│   └── pipeline-usage.md    # Pipeline données
+├── models/
+│   └── unet.md         # Spécifications U-Net
+├── ui/
+│   └── map-chat-interface.md # Interface
+└── docs/
+    └── features/       # Features détaillées
 ```
 
 ---
 
-## 💳 Paiement
+## 🚀 Installation
 
-| Méthode | Description |
-|---------|-------------|
-| **Wave** | Le plus populaire au Sénégal |
-| **Orange Money** | Alternatif |
-| **Espèces** | Via agent local |
+### Prérequis
 
-### Flow
+| Logiciel | Version |
+|----------|---------|
+| Python | 3.10+ |
+| Ollama | Dernière version |
+| Git | 2.x |
 
+### Étape 1: Cloner le projet
+
+```bash
+git clone https://github.com/tsdiallo/agri-ai.git
+cd agri-ai
 ```
-1. Farmer appelle / ouvre l'app
-2. Message: "Abonnement: 5000FCFA/mois"
-3. Paiement via Wave/Orange
-4. Accès immédiat
+
+### Étape 2: Installer Ollama
+
+```bash
+# macOS / Linux
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Télécharger le modèle
+ollama pull llama3.2
+```
+
+### Étape 3: Installer les dépendances
+
+```bash
+cd backend
+pip install -r requirements.txt
+```
+
+### Étape 4: Lancer l'API
+
+```bash
+python api.py
+```
+
+L'API sera disponible sur `http://localhost:8000`
+
+### Étape 5: Tester le chatbot
+
+```bash
+# CLI
+python agrichat.py
+
+# Ou via API
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Quand semer le mil?"}'
 ```
 
 ---
 
-## 🏗️ Tech
+## 📡 API Endpoints
 
-| Composant | Description |
-|-----------|-------------|
-| **TTS** | Coqui (gratuit, offline) |
-| **STT** | Whisper (voix → texte) |
-| **LLM** | Ollama (local) |
-| **Design** | Flutter (noir/or) |
-
----
-
-## 📋 Contenu Quotidien
-
-| Moment | Contenu |
-|--------|---------|
-| **Matin (6h)** | Météo du jour + conseil |
-| **Jour** | Todo list + alertes |
-| **Soir (18h)** | Résumé + préparation demain |
+| Endpoint | Méthode | Description |
+|----------|---------|-------------|
+| `/` | GET | Welcome |
+| `/health` | GET | Status |
+| `/weather/{city}` | GET | Météo |
+| `/chat` | POST | Chatbot |
+| `/recommend/{city}` | GET | Recommandations |
+| `/predict/{lat}/{lon}` | GET | Prédictions |
 
 ---
 
-## 🎯 Résumé
+## 🔧 Configuration
 
-| Feature | Description |
-|---------|-------------|
-| **Prix** | 5000 XOF/mois |
-| **Interface** | Noir, blanc, or |
-| **Voix** | Française + Wolof |
-| **Texte** | Optionnel |
-| **Accessibilité** | Pour tous |
-| **Paiement** | Wave, Orange, espèces |
+### Variables d'environnement
+
+```bash
+# .env
+OLLAMA_HOST=http://localhost:11434
+DATABASE_URL=postgresql://user:pass@localhost:5432/agriai
+```
 
 ---
 
-*AgriAI - Par farmers, pour farmers* 🇸🇳
+## 💰 Coût
+
+| Composant | Coût |
+|-----------|------|
+| Ollama (local) | Gratuit |
+| Open-Meteo | Gratuit |
+| Copernicus | Gratuit |
+| **Total** | **0€/mois** |
+
+---
+
+## 🤝 Contribuer
+
+1. Fork le projet
+2. Créer une branche (`git checkout -b feature/AmazingFeature`)
+3. Commit (`git commit -m 'Add AmazingFeature'`)
+4. Push (`git push origin feature/AmazingFeature`)
+5. Ouvrir une Pull Request
+
+---
+
+## 📞 Contact
+
+| Canal | Contact |
+|-------|---------|
+| Email | contact@agriai.sn |
+| WhatsApp | +221 XX XXX XXXX |
+
+---
+
+## 📋 License
+
+MIT License - Voir LICENSE pour plus de détails.
+
+---
+
+**Fait avec ❤️ pour les farmers d'Afrique de l'Ouest** 🇸🇳
+
+---
+
+*Version: 2.0*
+*Dernière mise à jour: Mars 2026*
