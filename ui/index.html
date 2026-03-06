@@ -10,122 +10,154 @@
 
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-
     body {
       font-family: 'Segoe UI', sans-serif;
-      background: #0f1923;
-      color: #e8f5e9;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      background: #0f1923; color: #e8f5e9;
+      height: 100vh; display: flex; flex-direction: column; overflow: hidden;
     }
 
     /* ── HEADER ── */
     header {
       background: linear-gradient(90deg, #1b5e20, #2e7d32);
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 2px solid #4caf50;
-      flex-shrink: 0;
-      gap: 12px;
+      padding: 10px 20px; display: flex; align-items: center;
+      justify-content: space-between; border-bottom: 2px solid #4caf50; flex-shrink: 0;
     }
-
     header h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: 1px; }
     header h1 span { color: #a5d6a7; }
-
-    .header-right { display: flex; align-items: center; gap: 16px; }
-
-    .status-badge {
-      display: flex; align-items: center; gap: 6px;
-      font-size: 0.78rem; color: #a5d6a7;
-    }
-    .status-dot {
-      width: 9px; height: 9px; border-radius: 50%;
-      background: #ef5350; animation: pulse 2s infinite;
-    }
-    .status-dot.online { background: #4caf50; }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
-
+    .header-right { display: flex; align-items: center; gap: 14px; }
     .view-btns { display: flex; gap: 4px; }
     .view-btn {
-      padding: 5px 10px; font-size: 0.75rem; border: 1px solid #4caf50;
+      padding: 5px 10px; font-size: .75rem; border: 1px solid #4caf50;
       background: transparent; color: #81c784; border-radius: 4px; cursor: pointer;
     }
     .view-btn.active { background: #2e7d32; color: #fff; }
+    .status-badge { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: #a5d6a7; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #ef5350; animation: pulse 2s infinite; }
+    .dot.on { background: #4caf50; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
 
     /* ── LAYOUT ── */
     main { display: flex; flex: 1; overflow: hidden; }
 
-    /* ── MAP ── */
-    .map-panel { flex: 1.4; display: flex; flex-direction: column; border-right: 2px solid #1b5e20; }
-
+    /* ── MAP PANEL ── */
+    .map-panel { flex: 1.4; display: flex; flex-direction: column; border-right: 2px solid #1b5e20; position: relative; }
     .panel-bar {
       background: #132a13; padding: 6px 12px;
       display: flex; align-items: center; justify-content: space-between;
-      font-size: 0.75rem; color: #81c784;
-      text-transform: uppercase; letter-spacing: 1px;
+      font-size: .75rem; color: #81c784; text-transform: uppercase; letter-spacing: 1px;
       border-bottom: 1px solid #1b5e20; flex-shrink: 0;
     }
-
     #map { flex: 1; }
 
-    /* NDVI Legend */
-    .ndvi-legend {
-      position: absolute; bottom: 30px; left: 12px;
-      background: rgba(15,25,15,0.92); border: 1px solid #2e7d32;
-      border-radius: 8px; padding: 10px 14px; z-index: 1000;
-      font-size: 0.75rem; min-width: 160px;
+    /* ── BARRE DE PROGRESSION ── */
+    #progressOverlay {
+      position: absolute; inset: 0; z-index: 2000;
+      background: rgba(10,20,10,.92);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      padding: 24px;
     }
-    .ndvi-legend h4 { color: #4caf50; margin-bottom: 8px; font-size: 0.8rem; }
-    .legend-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
-    .legend-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+    #progressOverlay h2 { font-size: 1rem; color: #a5d6a7; text-align: center; }
+
+    .prog-track {
+      width: 100%; max-width: 480px;
+      background: #1a2f1a; border-radius: 8px; height: 14px;
+      border: 1px solid #2e7d32; overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%; background: linear-gradient(90deg, #2e7d32, #66bb6a);
+      border-radius: 8px; transition: width .4s ease;
+      position: relative; overflow: hidden;
+    }
+    /* shimmer animé */
+    .prog-fill::after {
+      content: ''; position: absolute; top: 0; left: -60%; width: 50%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer { to { left: 130%; } }
+
+    .prog-pct { font-size: 1.6rem; font-weight: 700; color: #4caf50; }
+    .prog-step { font-size: .85rem; color: #81c784; text-align: center; min-height: 1.2em; }
+
+    /* Étapes visuelles */
+    .steps-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+    .step-chip {
+      padding: 4px 10px; border-radius: 12px; font-size: .72rem;
+      border: 1px solid #2e7d32; color: #4a7a4a; background: #0f1f0f;
+      transition: all .3s;
+    }
+    .step-chip.active { border-color: #4caf50; color: #a5d6a7; background: #1b5e20; }
+    .step-chip.done   { border-color: #388e3c; color: #4caf50; background: #132a13; }
+    .step-chip.done::before { content: '✓ '; }
+
+    /* Log terminal */
+    .prog-log {
+      width: 100%; max-width: 480px; max-height: 110px; overflow-y: auto;
+      background: #050e05; border: 1px solid #1b5e20; border-radius: 6px;
+      padding: 8px 10px; font-family: 'Courier New', monospace; font-size: .7rem;
+      color: #4caf50;
+    }
+    .prog-log p { margin: 1px 0; }
+    .prog-log p span { color: #81c784; margin-right: 6px; }
+    .prog-log::-webkit-scrollbar { width: 4px; }
+    .prog-log::-webkit-scrollbar-thumb { background: #2e7d32; border-radius: 4px; }
+
+    .prog-source { font-size: .7rem; color: #4a7a4a; text-align: center; }
+
+    /* Bouton relancer */
+    #reloadBtn {
+      padding: 7px 18px; background: #1b5e20; color: #a5d6a7;
+      border: 1px solid #4caf50; border-radius: 6px; cursor: pointer; font-size: .8rem;
+      display: none;
+    }
+    #reloadBtn:hover { background: #2e7d32; }
+
+    /* ── LÉGENDE ── */
+    .map-legend {
+      position: absolute; bottom: 28px; left: 12px;
+      background: rgba(10,20,10,.92); border: 1px solid #2e7d32;
+      border-radius: 8px; padding: 10px 14px; z-index: 1000;
+      font-size: .75rem; min-width: 165px;
+    }
+    .map-legend h4 { color: #4caf50; margin-bottom: 7px; font-size: .78rem; }
+    .leg-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+    .leg-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Sources badge */
+    #sourcesBadge {
+      position: absolute; bottom: 8px; right: 8px;
+      background: rgba(10,20,10,.8); border: 1px solid #1b5e20;
+      border-radius: 6px; padding: 4px 8px; font-size: .65rem; color: #4a7a4a;
+      z-index: 999; max-width: 280px; text-align: right;
+    }
 
     /* ── CHAT ── */
-    .chat-panel {
-      flex: 1; display: flex; flex-direction: column;
-      min-width: 320px; max-width: 440px;
-    }
-
+    .chat-panel { flex: 1; display: flex; flex-direction: column; min-width: 320px; max-width: 440px; }
     .lang-tabs { display: flex; background: #132a13; border-bottom: 1px solid #1b5e20; }
     .lang-tab {
       flex: 1; padding: 7px; text-align: center; cursor: pointer;
-      font-size: 0.78rem; color: #81c784;
-      border: none; background: transparent; transition: background .2s;
+      font-size: .78rem; color: #81c784; border: none; background: transparent;
     }
     .lang-tab.active { background: #1b5e20; color: #fff; font-weight: 600; }
-
     .messages {
       flex: 1; overflow-y: auto; padding: 14px;
-      display: flex; flex-direction: column; gap: 10px;
-      background: #0f1f0f;
+      display: flex; flex-direction: column; gap: 10px; background: #0f1f0f;
     }
     .messages::-webkit-scrollbar { width: 4px; }
     .messages::-webkit-scrollbar-thumb { background: #2e7d32; border-radius: 4px; }
-
-    .msg {
-      max-width: 90%; padding: 9px 13px; border-radius: 11px;
-      font-size: 0.86rem; line-height: 1.5; word-break: break-word;
-    }
-    .msg.user { align-self: flex-end; background: #1b5e20; border-bottom-right-radius: 3px; }
-    .msg.bot  {
-      align-self: flex-start; background: #132a13;
-      border: 1px solid #2e7d32; color: #c8e6c9; border-bottom-left-radius: 3px;
-    }
+    .msg { max-width: 90%; padding: 9px 13px; border-radius: 11px; font-size: .86rem; line-height: 1.5; }
+    .msg.user     { align-self: flex-end; background: #1b5e20; border-bottom-right-radius: 3px; }
+    .msg.bot      { align-self: flex-start; background: #132a13; border: 1px solid #2e7d32; color: #c8e6c9; border-bottom-left-radius: 3px; }
     .msg.bot .lbl { font-size: .7rem; color: #4caf50; font-weight: 600; display: block; margin-bottom: 3px; }
     .msg.thinking { align-self: flex-start; background: #132a13; border: 1px solid #2e7d32; color: #81c784; font-style: italic; font-size: .82rem; }
     .msg.error    { align-self: flex-start; background: #3e1a1a; border: 1px solid #c62828; color: #ef9a9a; font-size: .82rem; }
-
     .input-area {
-      padding: 10px; background: #132a13;
-      border-top: 1px solid #1b5e20; display: flex; gap: 8px;
+      padding: 10px; background: #132a13; border-top: 1px solid #1b5e20; display: flex; gap: 8px;
     }
     .input-area input {
       flex: 1; padding: 9px 13px; background: #0f1923;
-      border: 1px solid #2e7d32; border-radius: 8px; color: #e8f5e9;
-      font-size: .88rem; outline: none;
+      border: 1px solid #2e7d32; border-radius: 8px; color: #e8f5e9; font-size: .88rem; outline: none;
     }
     .input-area input:focus { border-color: #4caf50; }
     .input-area input::placeholder { color: #4a7a4a; }
@@ -136,42 +168,27 @@
     .input-area button:hover { background: #388e3c; }
     .input-area button:disabled { background: #1b5e20; opacity: .5; cursor: not-allowed; }
 
-    /* ── Popup carte ── */
-    .leaflet-popup-content-wrapper {
-      background: #132a13 !important; border: 1px solid #2e7d32 !important;
-      color: #c8e6c9 !important; border-radius: 10px !important;
+    /* Popup carte */
+    .leaflet-popup-content-wrapper { background:#132a13!important; border:1px solid #2e7d32!important; color:#c8e6c9!important; border-radius:10px!important; }
+    .leaflet-popup-tip { background:#132a13!important; }
+    .leaflet-popup-content { margin:10px 14px!important; }
+    .wp h3 { color:#4caf50; margin-bottom:5px; font-size:.92rem; }
+    .wp .temp { font-size:1.35rem; font-weight:700; }
+    .wp .row  { font-size:.77rem; color:#81c784; margin:2px 0; }
+    .wp .ndvi-bar { width:100%; height:5px; border-radius:3px; background:#1b5e20; margin:5px 0; }
+    .wp .ndvi-fill { height:100%; border-radius:3px; }
+    .wp .sbadge {
+      display:inline-block; margin-top:5px; padding:3px 10px;
+      border-radius:12px; font-size:.77rem; font-weight:700; color:#fff;
     }
-    .leaflet-popup-tip { background: #132a13 !important; }
-    .leaflet-popup-content { margin: 10px 14px !important; }
-
-    .wp h3 { color: #4caf50; margin-bottom: 6px; font-size: .95rem; }
-    .wp .temp { font-size: 1.4rem; font-weight: 700; }
-    .wp .row  { font-size: .78rem; color: #81c784; margin: 2px 0; }
-    .wp .score-badge {
-      display: inline-block; margin-top: 6px;
-      padding: 3px 10px; border-radius: 12px;
-      font-size: .78rem; font-weight: 700; color: #fff;
-    }
-    .wp .ndvi-bar {
-      width: 100%; height: 6px; border-radius: 3px; background: #1b5e20; margin: 6px 0;
-    }
-    .wp .ndvi-fill { height: 100%; border-radius: 3px; }
+    .wp .unet-tag { font-size:.67rem; color:#4a7a4a; margin-top:4px; }
     .wp .ask-btn {
-      width: 100%; margin-top: 8px; padding: 5px; background: #2e7d32;
-      color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: .78rem;
+      width:100%; margin-top:7px; padding:5px; background:#2e7d32;
+      color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:.77rem;
     }
-    .wp .ask-btn:hover { background: #388e3c; }
+    .wp .ask-btn:hover { background:#388e3c; }
 
-    /* Indicateur chargement carte */
-    #mapLoader {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
-      background: rgba(15,25,15,.9); border: 1px solid #2e7d32;
-      padding: 16px 24px; border-radius: 10px; z-index: 2000;
-      font-size: .85rem; color: #81c784; text-align: center;
-    }
-
-    /* ── Responsive ── */
-    @media (max-width: 700px) {
+    @media (max-width:700px) {
       main { flex-direction: column; }
       .map-panel { flex: none; height: 45vh; border-right: none; border-bottom: 2px solid #1b5e20; }
       .chat-panel { max-width: 100%; flex: 1; min-width: 0; }
@@ -189,7 +206,7 @@
       <button class="view-btn"        onclick="setLayer('cloud')" id="btnCloud">☁️ Nuages</button>
     </div>
     <div class="status-badge">
-      <div class="status-dot" id="statusDot"></div>
+      <div class="dot" id="statusDot"></div>
       <span id="statusText">Connexion...</span>
     </div>
   </div>
@@ -197,13 +214,46 @@
 
 <main>
   <!-- CARTE -->
-  <div class="map-panel" style="position:relative">
+  <div class="map-panel">
     <div class="panel-bar">
-      <span>🗺️ Carte interactive — 21 points • 14 régions</span>
+      <span>🗺️ Carte satellite — 21 points · 14 régions du Sénégal</span>
       <span id="dataAge" style="font-size:.7rem;color:#4a7a4a"></span>
     </div>
     <div id="map"></div>
-    <div id="mapLoader">⏳ Chargement des données satellites...</div>
+
+    <!-- BARRE DE PROGRESSION (overlay) -->
+    <div id="progressOverlay">
+      <h2>🛰️ Chargement des données satellites...</h2>
+
+      <div class="prog-pct" id="progPct">0%</div>
+
+      <div class="prog-track" style="width:100%;max-width:480px">
+        <div class="prog-fill" id="progFill" style="width:0%"></div>
+      </div>
+
+      <div class="prog-step" id="progStep">Initialisation...</div>
+
+      <!-- Étapes visuelles -->
+      <div class="steps-row">
+        <div class="step-chip" id="chip1">1. Météo Open-Meteo</div>
+        <div class="step-chip" id="chip2">2. NDVI NASA MODIS</div>
+        <div class="step-chip" id="chip3">3. U-Net analyse</div>
+        <div class="step-chip" id="chip4">4. Score agricole</div>
+      </div>
+
+      <!-- Log terminal -->
+      <div class="prog-log" id="progLog"></div>
+
+      <div class="prog-source">
+        Sources : Open-Meteo (ECMWF) · NASA MODIS MOD13Q1 250m · U-Net numpy/FFT
+      </div>
+
+      <button id="reloadBtn" onclick="forceReload()">🔄 Relancer</button>
+    </div>
+
+    <!-- Légende (visible après chargement) -->
+    <div class="map-legend" id="mapLegend" style="display:none"></div>
+    <div id="sourcesBadge" style="display:none"></div>
   </div>
 
   <!-- CHAT -->
@@ -214,15 +264,13 @@
       <button class="lang-tab"        data-lang="wo" onclick="setLang(this)">🇸🇳 Wolof</button>
       <button class="lang-tab"        data-lang="en" onclick="setLang(this)">🇬🇧 English</button>
     </div>
-
     <div class="messages" id="messages">
       <div class="msg bot">
         <span class="lbl">🤖 AgriBot</span>
-        Bonjour ! Je couvre tout le <strong>Sénégal</strong> — 21 points de mesure, 14 régions.<br><br>
-        Clique sur n'importe quelle ville sur la carte pour voir la météo, le NDVI satellite et le score agricole. Tu peux aussi me poser une question directement.
+        Bonjour ! Les données satellites du <strong>Sénégal</strong> sont en cours de chargement.<br><br>
+        Tu peux déjà me poser une question sur les cultures ou la météo — je charge la carte en parallèle.
       </div>
     </div>
-
     <div class="input-area">
       <input type="text" id="userInput" placeholder="Pose ta question..."
              onkeydown="if(event.key==='Enter') sendMessage()" />
@@ -233,7 +281,7 @@
 
 <script>
 // ── CONFIG ────────────────────────────────────────────────────────────────────
-const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+const API = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://localhost:8000'
   : `http://${window.location.hostname}:8000`;
 
@@ -241,52 +289,27 @@ let currentLang  = 'fr';
 let currentLayer = 'agri';
 let senegalData  = [];
 let markers      = {};
+let pollTimer    = null;
 
 // ── CARTE ─────────────────────────────────────────────────────────────────────
 const map = L.map('map', { center: [14.3, -14.5], zoom: 6 });
-
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '© OpenStreetMap contributors',
-  maxZoom: 18,
+  attribution: '© OpenStreetMap', maxZoom: 18,
 }).addTo(map);
 
 // ── COULEURS ──────────────────────────────────────────────────────────────────
-function ndviColor(ndvi) {
-  if (ndvi === null || ndvi === undefined) return '#9E9E9E';
-  if (ndvi < 0.1) return '#BF360C';   // Sol nu / très sec
-  if (ndvi < 0.2) return '#E65100';   // Végétation très clairsemée
-  if (ndvi < 0.3) return '#F9A825';   // Végétation clairsemée
-  if (ndvi < 0.4) return '#AFB42B';   // Végétation modérée
-  if (ndvi < 0.55) return '#558B2F';  // Bonne végétation
-  return '#1B5E20';                   // Végétation dense (Casamance)
-}
-
-function scoreColor(score) {
-  if (score >= 80) return '#2E7D32';
-  if (score >= 60) return '#558B2F';
-  if (score >= 40) return '#F57F17';
-  return '#B71C1C';
-}
-
-function cloudColor(pct) {
-  if (pct < 10)  return '#FDD835';
-  if (pct < 30)  return '#A5D6A7';
-  if (pct < 60)  return '#78909C';
-  if (pct < 80)  return '#546E7A';
-  return '#263238';
-}
-
-function weatherEmoji(code) {
-  if (code == null) return '🌡️';
-  if (code === 0)   return '☀️';
-  if (code <= 2)    return '🌤️';
-  if (code <= 3)    return '⛅';
-  if (code <= 48)   return '🌫️';
-  if (code <= 67)   return '🌧️';
-  if (code <= 77)   return '🌨️';
-  if (code <= 82)   return '🌦️';
-  return '⛈️';
-}
+const ndviColor = v => {
+  if (v == null) return '#9E9E9E';
+  if (v < 0.1)  return '#BF360C';
+  if (v < 0.2)  return '#E65100';
+  if (v < 0.3)  return '#F9A825';
+  if (v < 0.4)  return '#AFB42B';
+  if (v < 0.55) return '#558B2F';
+  return '#1B5E20';
+};
+const scoreColor = s => s >= 80 ? '#2E7D32' : s >= 60 ? '#558B2F' : s >= 40 ? '#F57F17' : '#B71C1C';
+const cloudColor = p => p < 10 ? '#FDD835' : p < 30 ? '#A5D6A7' : p < 60 ? '#78909C' : p < 80 ? '#546E7A' : '#263238';
+const wxEmoji    = c => c == null ? '🌡️' : c === 0 ? '☀️' : c <= 2 ? '🌤️' : c <= 3 ? '⛅' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌦️' : '⛈️';
 
 function markerColor(pt) {
   if (currentLayer === 'ndvi')  return ndviColor(pt.ndvi);
@@ -294,153 +317,212 @@ function markerColor(pt) {
   return scoreColor(pt.agri_score?.score ?? 50);
 }
 
-// ── MARQUEURS ─────────────────────────────────────────────────────────────────
-function makeIcon(color, size = 16) {
+function makeIcon(color, size = 15) {
   return L.divIcon({
     html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid rgba(255,255,255,.6);box-shadow:0 2px 6px rgba(0,0,0,.5)"></div>`,
-    className: '',
-    iconSize:   [size, size],
-    iconAnchor: [size/2, size/2],
+    className: '', iconSize: [size, size], iconAnchor: [size/2, size/2],
   });
 }
 
 function buildPopup(pt) {
-  const w      = pt.weather    || {};
-  const score  = pt.agri_score || {};
-  const cloud  = pt.cloud_analysis || {};
-  const ndvi   = pt.ndvi ?? null;
-  const temp   = w.temperature != null ? w.temperature.toFixed(1) : '--';
-  const emoji  = weatherEmoji(w.weather_code);
-  const sColor = scoreColor(score.score ?? 50);
-  const nColor = ndviColor(ndvi);
-  const nPct   = ndvi != null ? Math.round(ndvi * 100) : 0;
-
-  return `
-<div class="wp">
-  <h3>${pt.name} <small style="color:#81c784;font-size:.7rem">${pt.region}</small></h3>
-  <div class="temp">${emoji} ${temp}°C</div>
-  <div class="row">💧 Humidité : ${w.humidity ?? '--'}%</div>
-  <div class="row">🌧️ Précip. : ${w.precipitation ?? '--'} mm</div>
-  <div class="row">☁️ Nuages  : ${w.cloud_cover ?? '--'}% — ${cloud.category ?? ''}</div>
-  <div class="row">🌬️ Vent    : ${w.wind_speed ?? '--'} km/h</div>
-
-  <div class="row" style="margin-top:8px">🛰️ <strong>NDVI</strong> : ${ndvi ?? '--'}</div>
-  <div class="ndvi-bar"><div class="ndvi-fill" style="width:${nPct}%;background:${nColor}"></div></div>
-
-  <span class="score-badge" style="background:${sColor}">
-    Score agricole : ${score.score ?? '--'}/100 — ${score.label ?? ''}
-  </span>
-  <div class="row" style="margin-top:4px;font-style:italic">${score.advice ?? ''}</div>
-
-  <button class="ask-btn" onclick="askCity('${pt.name}','${temp}','${ndvi}')">
-    💬 Demander des conseils à AgriBot
-  </button>
-</div>`;
+  const w = pt.weather || {}, s = pt.agri_score || {}, cl = pt.cloud_analysis || {};
+  const ndvi  = pt.ndvi ?? null;
+  const temp  = w.temperature != null ? w.temperature.toFixed(1) : '--';
+  const nPct  = ndvi != null ? Math.round(ndvi * 100) : 0;
+  const sCol  = scoreColor(s.score ?? 50);
+  const nCol  = ndviColor(ndvi);
+  const unet  = cl.source || '';
+  return `<div class="wp">
+    <h3>${pt.name} <small style="color:#81c784;font-size:.68rem">${pt.region}</small></h3>
+    <div class="temp">${wxEmoji(w.weather_code)} ${temp}°C</div>
+    <div class="row">💧 Humidité : ${w.humidity ?? '--'}%</div>
+    <div class="row">🌧️ Précip.  : ${w.precipitation ?? '--'} mm</div>
+    <div class="row">☁️ Nuages   : ${w.cloud_cover ?? '--'}% — ${cl.category ?? ''}</div>
+    <div class="row">🌬️ Vent     : ${w.wind_speed ?? '--'} km/h</div>
+    <div class="row" style="margin-top:7px">🛰️ <strong>NDVI</strong> : ${ndvi ?? '--'}</div>
+    <div class="ndvi-bar"><div class="ndvi-fill" style="width:${nPct}%;background:${nCol}"></div></div>
+    <span class="sbadge" style="background:${sCol}">Score : ${s.score ?? '--'}/100 — ${s.label ?? ''}</span>
+    <div class="row" style="font-style:italic;margin-top:3px">${s.advice ?? ''}</div>
+    <div class="unet-tag">⚙️ ${unet}</div>
+    <button class="ask-btn" onclick="askCity('${pt.name}','${temp}','${ndvi}')">💬 Demander des conseils</button>
+  </div>`;
 }
 
 function renderMarkers() {
   Object.values(markers).forEach(m => map.removeLayer(m));
   markers = {};
-
   senegalData.forEach(pt => {
-    const color  = markerColor(pt);
-    const size   = pt.region === 'Dakar' ? 18 : 14;
-    const marker = L.marker([pt.lat, pt.lon], { icon: makeIcon(color, size) }).addTo(map);
-    marker.bindPopup(buildPopup(pt), { maxWidth: 240 });
-    markers[pt.id] = marker;
+    const m = L.marker([pt.lat, pt.lon], { icon: makeIcon(markerColor(pt)) }).addTo(map);
+    m.bindPopup(buildPopup(pt), { maxWidth: 240 });
+    markers[pt.id] = m;
   });
-
-  // Légende dynamique
   renderLegend();
 }
 
 function setLayer(layer) {
   currentLayer = layer;
   ['agri','ndvi','cloud'].forEach(l => {
-    document.getElementById('btn' + l.charAt(0).toUpperCase() + l.slice(1))
-            ?.classList.toggle('active', l === layer);
+    const id = 'btn' + l.charAt(0).toUpperCase() + l.slice(1);
+    document.getElementById(id)?.classList.toggle('active', l === layer);
   });
-  renderMarkers();
+  if (senegalData.length) renderMarkers();
 }
 
 // ── LÉGENDE ───────────────────────────────────────────────────────────────────
 function renderLegend() {
-  const existing = document.getElementById('mapLegend');
-  if (existing) existing.remove();
+  const leg = document.getElementById('mapLegend');
+  const src = document.getElementById('sourcesBadge');
+  leg.style.display = 'block';
+  src.style.display = 'block';
 
-  const div = document.createElement('div');
-  div.id = 'mapLegend';
-  div.className = 'ndvi-legend';
+  const rows = {
+    ndvi: [
+      ['#1B5E20','≥ 0.55 — Dense (Casamance)'],
+      ['#558B2F','0.40–0.55 — Bonne végétation'],
+      ['#AFB42B','0.30–0.40 — Modérée'],
+      ['#F9A825','0.20–0.30 — Clairsemée'],
+      ['#E65100','0.10–0.20 — Très clairsemée'],
+      ['#BF360C','< 0.10 — Sol nu / sec'],
+    ],
+    cloud: [
+      ['#FDD835','< 10 % — Ciel dégagé'],
+      ['#A5D6A7','10–30 % — Faible'],
+      ['#78909C','30–60 % — Partiel'],
+      ['#546E7A','60–80 % — Élevée'],
+      ['#263238','> 80 % — Couvert'],
+    ],
+    agri: [
+      ['#2E7D32','80–100 — Excellent'],
+      ['#558B2F','60–79 — Bon'],
+      ['#F57F17','40–59 — Moyen'],
+      ['#B71C1C','< 40 — Difficile'],
+    ],
+  };
+  const titles = { ndvi: '🛰️ NDVI (NASA MODIS)', cloud: '☁️ Couverture nuageuse', agri: '🌱 Score agricole' };
 
-  let html = '';
-  if (currentLayer === 'ndvi') {
-    html = `<h4>🛰️ NDVI (NASA MODIS)</h4>
-      <div class="legend-row"><div class="legend-dot" style="background:#1B5E20"></div>≥ 0.55 — Végétation dense</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#558B2F"></div>0.40–0.55 — Bonne végétation</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#AFB42B"></div>0.30–0.40 — Modérée</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#F9A825"></div>0.20–0.30 — Clairsemée</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#E65100"></div>0.10–0.20 — Très clairsemée</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#BF360C"></div>< 0.10 — Sol nu / sec</div>`;
-  } else if (currentLayer === 'cloud') {
-    html = `<h4>☁️ Couverture nuageuse</h4>
-      <div class="legend-row"><div class="legend-dot" style="background:#FDD835"></div>< 10 % — Ciel dégagé</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#A5D6A7"></div>10–30 % — Faible</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#78909C"></div>30–60 % — Partiel</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#546E7A"></div>60–80 % — Élevée</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#263238"></div>> 80 % — Couvert</div>`;
-  } else {
-    html = `<h4>🌱 Score agricole</h4>
-      <div class="legend-row"><div class="legend-dot" style="background:#2E7D32"></div>80–100 — Excellent</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#558B2F"></div>60–79 — Bon</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#F57F17"></div>40–59 — Moyen</div>
-      <div class="legend-row"><div class="legend-dot" style="background:#B71C1C"></div>< 40 — Difficile</div>`;
-  }
+  leg.innerHTML = `<h4>${titles[currentLayer]}</h4>` +
+    rows[currentLayer].map(([c,t]) =>
+      `<div class="leg-row"><div class="leg-dot" style="background:${c}"></div>${t}</div>`
+    ).join('');
 
-  div.innerHTML = html;
-  document.querySelector('.map-panel').appendChild(div);
+  src.innerHTML = 'Sources : Open-Meteo (ECMWF) · NASA MODIS · U-Net numpy/FFT';
 }
 
-// ── CHARGEMENT DONNÉES ────────────────────────────────────────────────────────
-async function loadSenegalData() {
+// ── PROGRESSION : polling toutes les 500 ms ───────────────────────────────────
+async function pollStatus() {
+  try {
+    const res = await fetch(`${API}/senegal/status`, { signal: AbortSignal.timeout(3000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const s = await res.json();
+
+    // Mise à jour barre de progression
+    document.getElementById('progPct').textContent  = `${s.progress}%`;
+    document.getElementById('progFill').style.width  = `${s.progress}%`;
+    document.getElementById('progStep').textContent  = s.step || '';
+
+    // Étapes chips
+    const idx = s.step_index || 0;
+    for (let i = 1; i <= 4; i++) {
+      const chip = document.getElementById(`chip${i}`);
+      if (!chip) continue;
+      chip.className = 'step-chip' + (i < idx ? ' done' : i === idx ? ' active' : '');
+    }
+
+    // Log terminal
+    const logEl = document.getElementById('progLog');
+    if (s.log && s.log.length) {
+      logEl.innerHTML = s.log.map(e =>
+        `<p><span>${e.ts}</span>${e.msg} <em style="color:#2e7d32">${e.pct}%</em></p>`
+      ).join('');
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    if (s.status === 'done') {
+      // Masquer la progression et afficher la carte
+      stopPoll();
+      await loadMapData();
+      return;
+    }
+
+    if (s.status === 'error') {
+      document.getElementById('progStep').textContent = `❌ Erreur : ${s.error}`;
+      document.getElementById('reloadBtn').style.display = 'block';
+      stopPoll();
+      return;
+    }
+
+  } catch (e) {
+    document.getElementById('progStep').textContent = `Connexion au backend... (${e.message})`;
+  }
+}
+
+function stopPoll() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+function startPoll() {
+  if (pollTimer) return;
+  pollTimer = setInterval(pollStatus, 500);
+}
+
+async function loadMapData() {
   try {
     const res = await fetch(`${API}/senegal/map`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    senegalData = json.points || [];
-
-    document.getElementById('mapLoader').style.display = 'none';
-    renderMarkers();
-
-    if (senegalData.length > 0) {
-      const ts = senegalData[0].updated_at;
-      document.getElementById('dataAge').textContent = `Mis à jour : ${new Date(ts).toLocaleTimeString('fr-FR')}`;
+    if (json.ready && json.points?.length) {
+      senegalData = json.points;
+      document.getElementById('progressOverlay').style.display = 'none';
+      renderMarkers();
+      if (json.done_at) {
+        document.getElementById('dataAge').textContent =
+          `Mis à jour : ${new Date(json.done_at).toLocaleTimeString('fr-FR')}`;
+      }
+      addMsg('bot', `✅ Données satellites chargées — ${senegalData.length} points, 14 régions. Clique sur une ville pour les détails.`);
+    } else {
+      // Pas encore prêt, continuer à poller
+      startPoll();
     }
   } catch (e) {
-    document.getElementById('mapLoader').innerHTML =
-      `⚠️ Données indisponibles<br><small>${e.message}</small>`;
+    document.getElementById('progStep').textContent = `Erreur chargement carte : ${e.message}`;
+    document.getElementById('reloadBtn').style.display = 'block';
   }
+}
+
+async function forceReload() {
+  document.getElementById('progressOverlay').style.display = 'flex';
+  document.getElementById('reloadBtn').style.display = 'none';
+  document.getElementById('progPct').textContent = '0%';
+  document.getElementById('progFill').style.width = '0%';
+  document.getElementById('progLog').innerHTML = '';
+  try {
+    await fetch(`${API}/senegal/reload`, { method: 'POST' });
+  } catch {}
+  startPoll();
 }
 
 // ── STATUS API ────────────────────────────────────────────────────────────────
-async function checkStatus() {
+async function checkApiStatus() {
   try {
     const res = await fetch(`${API}/health`, { signal: AbortSignal.timeout(4000) });
     if (res.ok) {
-      const data = await res.json();
-      document.getElementById('statusDot').classList.add('online');
+      const d = await res.json();
+      document.getElementById('statusDot').classList.add('on');
       document.getElementById('statusText').textContent =
-        data.ollama_ready ? 'API + LLM prêts' : 'API OK (LLM démarrage…)';
+        d.ollama_ready ? 'API + LLM prêts' : 'API OK (LLM démarre…)';
       return true;
     }
   } catch {}
-  document.getElementById('statusDot').classList.remove('online');
+  document.getElementById('statusDot').classList.remove('on');
   document.getElementById('statusText').textContent = 'API hors ligne';
   return false;
 }
 
-checkStatus();
-loadSenegalData();
-setInterval(checkStatus, 20000);
+// ── INIT ──────────────────────────────────────────────────────────────────────
+(async () => {
+  checkApiStatus();
+  setInterval(checkApiStatus, 20000);
+  startPoll();
+})();
 
 // ── CHAT ──────────────────────────────────────────────────────────────────────
 function setLang(btn) {
@@ -455,17 +537,13 @@ function addMsg(role, html) {
   const box = document.getElementById('messages');
   const div = document.createElement('div');
   div.className = `msg ${role}`;
-  if (role === 'bot') div.innerHTML = `<span class="lbl">🤖 AgriBot</span>${html}`;
+  if (role === 'bot')      div.innerHTML  = `<span class="lbl">🤖 AgriBot</span>${html}`;
   else if (role === 'thinking') div.innerHTML = '⏳ AgriBot réfléchit...';
   else if (role === 'error')    div.innerHTML = `⚠️ ${html}`;
-  else div.textContent = html;
+  else                          div.textContent = html;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
   return div;
-}
-
-function esc(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
 }
 
 async function sendMessage() {
@@ -473,8 +551,7 @@ async function sendMessage() {
   const btn = document.getElementById('sendBtn');
   const txt = inp.value.trim();
   if (!txt) return;
-  inp.value = '';
-  btn.disabled = true;
+  inp.value = ''; btn.disabled = true;
   addMsg('user', txt);
   const th = addMsg('thinking', '');
   try {
@@ -486,14 +563,14 @@ async function sendMessage() {
     th.remove();
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
-      addMsg('error', esc(e.detail || `Erreur ${res.status}`));
+      addMsg('error', e.detail || `Erreur ${res.status}`);
     } else {
       const d = await res.json();
-      addMsg('bot', esc(d.response || d.answer || JSON.stringify(d)));
+      addMsg('bot', (d.response || d.answer || '').replace(/\n/g, '<br>'));
     }
   } catch (e) {
     th.remove();
-    addMsg('error', 'Impossible de joindre le backend. Vérifie que <code>./start.sh</code> tourne.');
+    addMsg('error', 'Impossible de joindre le backend.');
   }
   btn.disabled = false;
   inp.focus();
@@ -501,9 +578,9 @@ async function sendMessage() {
 
 function askCity(name, temp, ndvi) {
   const q = {
-    fr: `Quelles cultures recommandes-tu à ${name} ? Température actuelle : ${temp}°C, NDVI satellite : ${ndvi}.`,
-    wo: `${name} ci kanam, température bi ${temp}°C, NDVI ${ndvi}. Fanaan yi lan la gëna ñuul ?`,
-    en: `What crops do you recommend for ${name}? Current temp: ${temp}°C, satellite NDVI: ${ndvi}.`,
+    fr: `Quelles cultures recommandes-tu à ${name} ? Temp : ${temp}°C, NDVI satellite : ${ndvi}.`,
+    wo: `${name} ci kanam, température ${temp}°C, NDVI ${ndvi}. Fanaan yi lan la gëna ñuul ?`,
+    en: `What crops do you recommend for ${name}? Temp: ${temp}°C, satellite NDVI: ${ndvi}.`,
   };
   document.getElementById('userInput').value = q[currentLang];
   map.closePopup();
