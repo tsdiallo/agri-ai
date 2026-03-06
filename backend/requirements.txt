@@ -1,0 +1,7 @@
+# AgriAI Backend
+fastapi
+uvicorn
+python-dotenv
+requests
+ollama
+pydantic
