@@ -1,9 +1,8 @@
-version: '3.8'
-
 services:
 
   # ─────────────────────────────────────────
   # OLLAMA - Modèle LLM local (llama3.2)
+  # Utilise l'entrypoint par défaut (ollama serve)
   # ─────────────────────────────────────────
   ollama:
     image: ollama/ollama:latest
@@ -14,16 +13,25 @@ services:
       - ollama_data:/root/.ollama
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:11434 || exit 1"]
+      test: ["CMD-SHELL", "ollama list > /dev/null 2>&1 || exit 1"]
       interval: 10s
-      timeout: 5s
-      retries: 15
-      start_period: 30s
-    entrypoint: >
-      sh -c "ollama serve &
-             sleep 8 &&
-             ollama pull llama3.2 &&
-             wait"
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  # ─────────────────────────────────────────
+  # OLLAMA INIT - Télécharge le modèle une seule fois
+  # ─────────────────────────────────────────
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: agri-ollama-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: ["ollama", "pull", "llama3.2"]
+    restart: "no"
 
   # ─────────────────────────────────────────
   # BACKEND - FastAPI (port 8000)
@@ -41,12 +49,6 @@ services:
       ollama:
         condition: service_healthy
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
     volumes:
       - ./data:/app/data
       - ./models:/app/models
