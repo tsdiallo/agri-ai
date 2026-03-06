@@ -416,58 +416,96 @@ function renderLegend() {
   src.innerHTML = 'Sources : Open-Meteo (ECMWF) · NASA MODIS · Estimation nuageuse (proxy simulé)';
 }
 
-// ── PROGRESSION : polling toutes les 500 ms ───────────────────────────────────
+// ── MISE À JOUR DE LA PROGRESSION (partagée SSE + polling) ───────────────────
+function updateProgress(s) {
+  document.getElementById('progPct').textContent = `${s.progress}%`;
+  document.getElementById('progFill').style.width = `${s.progress}%`;
+  document.getElementById('progStep').textContent = s.step || '';
+
+  const idx = s.step_index || 0;
+  for (let i = 1; i <= 4; i++) {
+    const chip = document.getElementById(`chip${i}`);
+    if (!chip) continue;
+    chip.className = 'step-chip' + (i < idx ? ' done' : i === idx ? ' active' : '');
+  }
+
+  const logEl = document.getElementById('progLog');
+  if (s.log && s.log.length) {
+    logEl.innerHTML = s.log.map(e =>
+      `<p><span>${e.ts}</span>${e.msg} <em style="color:#2e7d32">${e.pct}%</em></p>`
+    ).join('');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  // Afficher le mode du modèle (simulated / real_model)
+  if (s.model_status && s.model_status.mode) {
+    const modeEl = document.getElementById('progSource');
+    if (modeEl) {
+      const modeLabel = s.model_status.mode === 'real_model' ? '✅ real_model' : '⚠️ simulé';
+      modeEl.textContent = `Mode nuages : ${modeLabel} — ${s.model_status.note || ''}`;
+    }
+  }
+}
+
+// ── SSE (Server-Sent Events) — préféré au polling ─────────────────────────────
+let _evtSource = null;
+
+function startSSE() {
+  if (!window.EventSource) {
+    // EventSource non supporté → fallback polling
+    startPoll();
+    return;
+  }
+  if (_evtSource) return;
+
+  _evtSource = new EventSource(`${API}/senegal/stream`);
+
+  _evtSource.onmessage = async (event) => {
+    try {
+      const s = JSON.parse(event.data);
+      updateProgress(s);
+      if (s.status === 'done') {
+        stopSSE();
+        await loadMapData();
+      } else if (s.status === 'error') {
+        document.getElementById('progStep').textContent = `❌ Erreur : ${s.error}`;
+        document.getElementById('reloadBtn').style.display = 'block';
+        stopSSE();
+      }
+    } catch (e) {
+      console.warn('SSE parse error:', e);
+    }
+  };
+
+  _evtSource.onerror = () => {
+    // SSE déconnecté → fermer et basculer sur polling
+    stopSSE();
+    startPoll();
+  };
+}
+
+function stopSSE() {
+  if (_evtSource) { _evtSource.close(); _evtSource = null; }
+}
+
+// ── POLLING (fallback si SSE non supporté ou si erreur SSE) ──────────────────
 async function pollStatus() {
   try {
     const res = await fetch(`${API}/senegal/status`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const s = await res.json();
-
-    // Mise à jour barre de progression
-    document.getElementById('progPct').textContent  = `${s.progress}%`;
-    document.getElementById('progFill').style.width  = `${s.progress}%`;
-    document.getElementById('progStep').textContent  = s.step || '';
-
-    // Étapes chips
-    const idx = s.step_index || 0;
-    for (let i = 1; i <= 4; i++) {
-      const chip = document.getElementById(`chip${i}`);
-      if (!chip) continue;
-      chip.className = 'step-chip' + (i < idx ? ' done' : i === idx ? ' active' : '');
-    }
-
-    // Log terminal
-    const logEl = document.getElementById('progLog');
-    if (s.log && s.log.length) {
-      logEl.innerHTML = s.log.map(e =>
-        `<p><span>${e.ts}</span>${e.msg} <em style="color:#2e7d32">${e.pct}%</em></p>`
-      ).join('');
-      logEl.scrollTop = logEl.scrollHeight;
-    }
-
-    // Afficher le mode du modèle si disponible
-    if (s.model_status && s.model_status.mode) {
-      const modeEl = document.getElementById('progSource');
-      if (modeEl) {
-        const mode = s.model_status.mode;
-        modeEl.textContent = `Mode nuages : ${mode} — ${s.model_status.note || ''}`;
-      }
-    }
-
+    updateProgress(s);
     if (s.status === 'done') {
-      // Masquer la progression et afficher la carte
       stopPoll();
       await loadMapData();
       return;
     }
-
     if (s.status === 'error') {
       document.getElementById('progStep').textContent = `❌ Erreur : ${s.error}`;
       document.getElementById('reloadBtn').style.display = 'block';
       stopPoll();
       return;
     }
-
   } catch (e) {
     document.getElementById('progStep').textContent = `Connexion au backend... (${e.message})`;
   }
@@ -511,10 +549,13 @@ async function forceReload() {
   document.getElementById('progPct').textContent = '0%';
   document.getElementById('progFill').style.width = '0%';
   document.getElementById('progLog').innerHTML = '';
+  stopSSE();
+  stopPoll();
   try {
     await fetch(`${API}/senegal/reload`, { method: 'POST' });
   } catch {}
-  startPoll();
+  // Reprendre avec SSE (fallback polling si nécessaire)
+  setTimeout(() => startSSE(), 500);
 }
 
 // ── STATUS API ────────────────────────────────────────────────────────────────
@@ -538,7 +579,8 @@ async function checkApiStatus() {
 (async () => {
   checkApiStatus();
   setInterval(checkApiStatus, 20000);
-  startPoll();
+  // Préférer SSE, fallback polling automatique si non supporté ou erreur
+  startSSE();
 })();
 
 // ── CHAT ──────────────────────────────────────────────────────────────────────

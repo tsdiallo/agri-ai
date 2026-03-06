@@ -4,20 +4,27 @@ AgriAI - Service de données pour tout le Sénégal
 Sources :
   - Météo / nuages : Open-Meteo (ECMWF IFS, assimile Meteosat/MSG)
   - NDVI           : NASA MODIS MOD13Q1 250m, ORNL REST API (sans clé)
-  - Couverture nuageuse : estimateur proxy FFT (simulation visuelle)
-                         ou vrai modèle U-Net TF si disponible
+  - Couverture nuageuse : estimateur proxy FFT ou modèle U-Net TF sur vraie image
 
-Modes de traitement nuageux :
-  - "simulated"  : estimateur proxy FFT calibré sur mesure météo Open-Meteo.
-                   PAS une vraie segmentation d'image satellite.
-                   La donnée cloud_cover vient d'Open-Meteo (mesure météo agrégée).
-                   Le masque spatial est une visualisation proxy, non une analyse réelle.
-  - "unavailable": modèle réel non disponible (TensorFlow absent ou erreur).
-                   Note : même si TF est présent, sans vraie image satellite en entrée
-                   le résultat reste "simulated" — voir TODO dans _try_real_cloud_model.
+Modes de traitement nuageux (processing_mode) :
+  "real_model"  — Vraie image Sentinel-2 + modèle U-Net TF → segmentation réelle.
+                  Prérequis : COPERNICUS_USER + COPERNICUS_PASSWORD + TensorFlow.
+  "simulated"   — Estimateur proxy FFT calibré sur mesure météo Open-Meteo.
+                  PAS une vraie segmentation satellite.
+  "unavailable" — TF absent et pas de fallback possible (normalement jamais atteint).
+
+Activation du mode real_model :
+  1. Créer un compte sur https://dataspace.copernicus.eu/
+  2. export COPERNICUS_USER=... COPERNICUS_PASSWORD=...
+  3. pip install tensorflow Pillow
+  4. Redémarrer → les images Sentinel-2 sont téléchargées et le U-Net tourne.
 
 Chargement asynchrone dans un thread de fond.
-Le frontend poll /senegal/status.
+Frontend poll /senegal/status ou utilise le SSE /senegal/stream.
+
+TODO (priorité haute) :
+  - Charger des poids U-Net pré-entraînés depuis models/unet_weights.h5 si présents.
+    Actuellement CloudPredictor initialise un modèle aléatoire si pas de poids.
 """
 
 import json
@@ -31,9 +38,12 @@ import requests
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 
+from cache_store import CacheStore
+from image_fetcher import SentinelImageFetcher
+
 logger = logging.getLogger("satellite")
 
-PIPELINE_VERSION = "2.1.0"
+PIPELINE_VERSION = "2.2.0"
 
 # ── Grille complète du Sénégal — 21 points, 14 régions ───────────────────────
 SENEGAL_GRID: List[Dict] = [
@@ -85,30 +95,39 @@ _NDVI_WET = {
 }
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
-CACHE_FILE     = os.path.join(
-    os.getenv("DATA_DIR", "/tmp"), "senegal_satellite_cache.json"
+
+# Chemin SQLite pour le cache (remplace l'ancien JSON)
+_CACHE_DB_PATH = os.path.join(os.getenv("DATA_DIR", "/tmp"), "senegal_satellite.db")
+_cache = CacheStore(_CACHE_DB_PATH)
+
+# Chemin des poids U-Net pré-entraînés (si disponibles)
+_UNET_WEIGHTS_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "models", "unet_weights.h5",
 )
+
 CACHE_TTL_WX   = 1800   # 30 min
 CACHE_TTL_NDVI = 86400  # 24 h
 
 # ── État de chargement (thread-safe) ─────────────────────────────────────────
 _lock  = threading.Lock()
 _state: Dict[str, Any] = {
-    "status":       "idle",   # idle | loading | done | error
-    "progress":     0,        # 0-100
-    "step":         "En attente",
-    "step_index":   0,
-    "total_steps":  0,
-    "log":          [],       # liste de messages horodatés
-    "data":         [],
-    "error":        None,
-    "started_at":   None,
-    "done_at":      None,
-    "model_status": {
-        "mode":        "unavailable",   # simulated | unavailable
-        "tf_available": False,
-        "real_images":  False,          # True seulement si vraies images satellite fournies
-        "note":        "Non initialisé",
+    "status":           "idle",
+    "progress":         0,
+    "step":             "En attente",
+    "step_index":       0,
+    "total_steps":      0,
+    "log":              [],
+    "data":             [],
+    "error":            None,
+    "started_at":       None,
+    "done_at":          None,
+    "model_status":     {
+        "mode":            "unavailable",
+        "tf_available":    False,
+        "real_images":     False,
+        "weights_loaded":  False,
+        "note":            "Non initialisé",
     },
     "pipeline_version": PIPELINE_VERSION,
 }
@@ -127,13 +146,11 @@ def get_model_status() -> dict:
 
 
 def _upd(**kw):
-    """Met à jour l'état de façon thread-safe."""
     with _lock:
         _state.update(kw)
 
 
 def _log(msg: str, progress: int, step_index: int = None):
-    """Enregistre une étape et met à jour la progression."""
     ts = datetime.utcnow().strftime("%H:%M:%S")
     with _lock:
         _state["step"]     = msg
@@ -145,61 +162,30 @@ def _log(msg: str, progress: int, step_index: int = None):
     print(f"[satellite] {ts} [{progress:3d}%] {msg}", flush=True)
 
 
-# ── Cache JSON ────────────────────────────────────────────────────────────────
-def _load_cache() -> dict:
-    try:
-        if os.path.exists(CACHE_FILE):
-            with open(CACHE_FILE) as f:
-                return json.load(f)
-    except Exception:
-        pass
-    return {}
-
-
-def _save_cache(cache: dict):
-    try:
-        os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
-        with open(CACHE_FILE, "w") as f:
-            json.dump(cache, f, default=str)
-    except Exception as e:
-        logger.warning("Cache save error: %s", e)
-        print(f"[satellite] cache save error: {e}", flush=True)
-
-
-# ── Estimateur proxy de couverture nuageuse (FFT) ─────────────────────────────
+# ── Estimateur proxy FFT ──────────────────────────────────────────────────────
 def _cloud_proxy_fft_estimator(cloud_pct: float, point_id: str) -> dict:
     """
     Estimateur proxy de couverture nuageuse basé sur bruit gaussien + filtre FFT.
 
     IMPORTANT — Ce n'est PAS une segmentation satellite réelle :
     - La donnée d'entrée (cloud_pct) vient d'Open-Meteo (mesure météo agrégée).
-    - Le masque généré est un proxy visuel spatial pseudo-réaliste calibré sur cloud_pct.
-    - Aucune vraie image satellite n'est analysée.
+    - Le masque généré est un proxy visuel, pas une analyse d'image satellite.
     - processing_mode = "simulated"
-
-    Principe :
-    1. Générer un champ de bruit gaussien 32×32
-    2. Lisser par filtre passe-bas FFT → structures spatiales cohérentes
-    3. Calibrer le seuil pour que le % de pixels nuageux ≈ cloud_pct d'Open-Meteo
-    4. Retourner catégorie + métadonnées de traçabilité
     """
     size  = 32
     seed  = hash(point_id) % (2**31)
     rng   = np.random.default_rng(seed=seed)
     noise = rng.standard_normal((size, size)).astype(np.float32)
 
-    # Filtre passe-bas dans le domaine fréquentiel
     fy = np.fft.fftfreq(size)[:, None]
     fx = np.fft.fftfreq(size)[None, :]
     sigma    = 3.5
     kernel   = np.exp(-2 * np.pi**2 * sigma**2 * (fy**2 + fx**2))
     smoothed = np.real(np.fft.ifft2(np.fft.fft2(noise) * kernel))
 
-    # Normaliser [0, 1]
     mn, mx   = smoothed.min(), smoothed.max()
     smoothed = (smoothed - mn) / (mx - mn + 1e-8)
 
-    # Calibrer le seuil pour correspondre à cloud_pct
     target    = np.clip(cloud_pct / 100.0, 0.0, 1.0)
     threshold = float(np.percentile(smoothed, (1.0 - target) * 100))
     mask      = (smoothed >= threshold).astype(np.float32)
@@ -217,42 +203,104 @@ def _cloud_proxy_fft_estimator(cloud_pct: float, point_id: str) -> dict:
         cat, fav = "Couvert",               False
 
     return {
-        "cloud_cover":      round(actual, 1),
-        "category":         cat,
-        "favorable":        fav,
-        "mask_size":        f"{size}×{size}",
-        "source":           "Open-Meteo (mesure météo agrégée)",
-        "processing_mode":  "simulated",
-        "confidence":       0.70,  # confiance sur la catégorie (donnée réelle), proxy visuel
+        "cloud_cover":     round(actual, 1),
+        "category":        cat,
+        "favorable":       fav,
+        "mask_size":       f"{size}×{size}",
+        "source":          "Open-Meteo (mesure météo agrégée)",
+        "processing_mode": "simulated",
+        "confidence":      0.70,
         "model_note": (
             "Estimation basée sur la mesure météo Open-Meteo. "
             "Le masque spatial est un proxy visuel (FFT), pas une segmentation satellite."
         ),
-        "measured":         round(cloud_pct, 1),
+        "measured":        round(cloud_pct, 1),
     }
+
+
+def _predict_from_real_image(
+    image: np.ndarray, cloud_pct: float, point_id: str
+) -> Optional[dict]:
+    """
+    Utilise le modèle U-Net TF avec une vraie image satellite Sentinel-2.
+    processing_mode = "real_model"
+
+    Tente de charger des poids pré-entraînés depuis models/unet_weights.h5
+    si le fichier existe. Sinon, utilise le modèle non-entraîné (aléatoire).
+
+    TODO : charger des poids réellement entraînés sur un dataset de cloud masks
+    (ex. 38-Cloud dataset, CloudSEN12) pour obtenir des prédictions utiles.
+    """
+    try:
+        sys.path.insert(0, os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models"
+        ))
+        sys.path.insert(0, "/app/models")
+        from unet import CloudPredictor  # type: ignore
+
+        # Tenter de charger des poids pré-entraînés si disponibles
+        weights_loaded = False
+        predictor      = CloudPredictor()
+        if os.path.exists(_UNET_WEIGHTS_PATH):
+            try:
+                predictor.load_model(_UNET_WEIGHTS_PATH)
+                weights_loaded = True
+                logger.info("Poids U-Net pré-entraînés chargés: %s", _UNET_WEIGHTS_PATH)
+            except Exception as e:
+                logger.warning(
+                    "Échec chargement poids %s: %s — modèle aléatoire", _UNET_WEIGHTS_PATH, e
+                )
+        else:
+            logger.info(
+                "Poids U-Net non trouvés (%s) — modèle aléatoire utilisé. "
+                "Pour de vraies prédictions, entraîner le modèle (voir models/unet.py).",
+                _UNET_WEIGHTS_PATH,
+            )
+
+        result = predictor.predict_from_array(image)
+        result["processing_mode"] = "real_model"
+        result["source"]          = "Sentinel-2 L2A (Copernicus Data Space)"
+        result["measured"]        = cloud_pct
+        result["weights_loaded"]  = weights_loaded
+        result["confidence"]      = 0.85 if weights_loaded else 0.40
+        result["model_note"] = (
+            "Vraie image Sentinel-2 L2A analysée par le modèle U-Net TF."
+            if weights_loaded else
+            "Vraie image Sentinel-2 mais modèle sans poids entraînés (résultat peu fiable). "
+            "Voir TODO dans satellite.py pour entraîner le modèle."
+        )
+        logger.info(
+            "real_model actif pour %s (weights_loaded=%s confidence=%.2f)",
+            point_id, weights_loaded, result["confidence"],
+        )
+        return result
+
+    except ImportError:
+        logger.warning(
+            "TensorFlow non disponible pour real_model de %s — fallback", point_id
+        )
+        return None
+    except Exception as e:
+        logger.warning("Erreur real_model pour %s: %s — fallback", point_id, e)
+        return None
 
 
 def _try_real_cloud_model(cloud_pct: float, point_id: str) -> Optional[dict]:
     """
-    Tente d'utiliser le modèle U-Net TensorFlow (models/unet.py).
+    Tente le modèle U-Net TF avec une IMAGE SYNTHÉTIQUE (pas de vraie image).
+    processing_mode = "simulated" (entrée non réelle).
+    Retourne None si TF indisponible.
 
-    IMPORTANT :
-    - Si TF est disponible mais qu'aucune vraie image satellite n'est fournie,
-      l'entrée reste synthétique → processing_mode = "simulated" (pas "real_model").
-    - Pour passer en mode "real_model", il faut fournir de vraies images Sentinel-2
-      ou similaires. Voir TODO ci-dessous.
-    - Retourne None si TF est absent ou en cas d'erreur.
-
-    TODO (priorité haute) : remplacer l'image synthétique par une vraie image
-    satellite (Sentinel-2 via Copernicus Open Access Hub, ou Landsat via USGS EarthExplorer).
+    Note : ce chemin est emprunté quand TF est disponible mais que
+    SentinelImageFetcher n'est pas configuré ou n'a pas trouvé d'image.
     """
     try:
+        sys.path.insert(0, os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models"
+        ))
         sys.path.insert(0, "/app/models")
         from unet import CloudPredictor  # type: ignore
 
-        # TODO: Remplacer cette image synthétique par une vraie image satellite.
-        # Tant que l'entrée est synthétique, le résultat reste "simulated"
-        # même si le modèle TF tourne réellement.
         size  = 64
         seed  = hash(point_id) % (2**31)
         rng   = np.random.default_rng(seed=seed)
@@ -263,46 +311,55 @@ def _try_real_cloud_model(cloud_pct: float, point_id: str) -> Optional[dict]:
 
         predictor = CloudPredictor()
         result    = predictor.predict_from_array(img)
+        result["processing_mode"] = "simulated"
         result["source"]          = "Modèle U-Net TF (entrée synthétique)"
-        result["processing_mode"] = "simulated"  # entrée synthétique → pas réel
         result["measured"]        = cloud_pct
-        result["confidence"]      = 0.50  # faible : entrée aléatoire, pas une vraie image
+        result["confidence"]      = 0.50
         result["model_note"] = (
-            "Modèle U-Net TF disponible mais entrée synthétique (pas de vraie image satellite). "
-            "Résultat non représentatif d'une vraie segmentation."
-        )
-        logger.info(
-            "Modèle U-Net TF utilisé pour %s (entrée synthétique — processing_mode=simulated)",
-            point_id,
+            "Modèle U-Net TF disponible mais entrée synthétique (pas de vraie image). "
+            "Configurer COPERNICUS_USER/PASSWORD pour activer le mode real_model."
         )
         return result
 
     except ImportError:
         logger.warning(
-            "TensorFlow non disponible — estimateur proxy FFT utilisé pour %s. "
-            "Installer TensorFlow et fournir de vraies images pour activer le mode real_model.",
+            "TensorFlow absent pour %s — estimateur proxy FFT utilisé. "
+            "Installer TF + fournir images Sentinel-2 pour le mode real_model.",
             point_id,
         )
         return None
     except Exception as e:
-        logger.warning(
-            "Erreur modèle U-Net TF pour %s (%s) — fallback estimateur proxy FFT.",
-            point_id, e,
-        )
+        logger.warning("Erreur modèle TF pour %s: %s — fallback proxy FFT", point_id, e)
         return None
 
 
-def estimate_cloud_cover(cloud_pct: float, point_id: str) -> dict:
+def estimate_cloud_cover(
+    cloud_pct: float,
+    point_id: str,
+    real_image: Optional[np.ndarray] = None,
+) -> dict:
     """
     Estime la couverture nuageuse pour un point.
 
-    Tente d'abord le modèle U-Net TF si disponible, sinon utilise l'estimateur
-    proxy FFT. Dans les deux cas avec les ressources actuelles, processing_mode
-    sera "simulated" (pas de vraie segmentation satellite).
+    Ordre de résolution :
+      1. real_image fournie → modèle U-Net TF → processing_mode = "real_model"
+      2. Pas d'image réelle, TF disponible → modèle synthétique → "simulated"
+      3. TF absent → estimateur proxy FFT → "simulated"
     """
-    result = _try_real_cloud_model(cloud_pct, point_id)
-    if result is not None:
-        return result
+    if real_image is not None:
+        result = _predict_from_real_image(real_image, cloud_pct, point_id)
+        if result is not None:
+            return result
+        # TF indisponible malgré une vraie image → FFT proxy
+        logger.warning(
+            "Image réelle fournie pour %s mais U-Net TF indisponible — proxy FFT utilisé",
+            point_id,
+        )
+
+    tf_result = _try_real_cloud_model(cloud_pct, point_id)
+    if tf_result is not None:
+        return tf_result
+
     return _cloud_proxy_fft_estimator(cloud_pct, point_id)
 
 
@@ -331,11 +388,8 @@ def compute_agri_score(weather: dict, ndvi: float) -> dict:
         "label":     label,
         "advice":    advice,
         "breakdown": {
-            "temperature": t_s,
-            "humidity":    h_s,
-            "rain":        r_s,
-            "clouds":      c_s,
-            "ndvi":        n_s,
+            "temperature": t_s, "humidity": h_s,
+            "rain": r_s, "clouds": c_s, "ndvi": n_s,
         },
     }
 
@@ -346,15 +400,7 @@ def _build_data_quality(
     cloud_result: dict,
     weather_error: bool = False,
 ) -> dict:
-    """
-    Construit les flags de qualité des données pour un point.
-
-    Flags possibles :
-    - missing_weather        : données météo absentes ou incomplètes
-    - interpolated_ndvi      : NDVI climatologique (MODIS indisponible)
-    - simulated_cloud        : analyse nuageuse simulée (pas de vraie segmentation)
-    - low_cloud_confidence   : confiance faible sur l'estimation nuageuse
-    """
+    """Construit les flags de qualité des données pour un point."""
     flags = []
 
     if weather_error or not any(v is not None for v in weather.values()):
@@ -369,13 +415,16 @@ def _build_data_quality(
     if cloud_result.get("confidence", 1.0) < 0.6:
         flags.append("low_cloud_confidence")
 
+    if cloud_result.get("processing_mode") == "real_model" and not cloud_result.get("weights_loaded"):
+        flags.append("untrained_model_weights")
+
     return {
         "flags":      flags,
         "has_issues": len(flags) > 0,
     }
 
 
-# ── Météo Open-Meteo (un seul appel pour 21 points) ──────────────────────────
+# ── Météo Open-Meteo ──────────────────────────────────────────────────────────
 def _fetch_weather_grid_raw() -> Dict[str, dict]:
     lats = ",".join(str(p["lat"]) for p in SENEGAL_GRID)
     lons = ",".join(str(p["lon"]) for p in SENEGAL_GRID)
@@ -403,7 +452,7 @@ def _fetch_weather_grid_raw() -> Dict[str, dict]:
     return result
 
 
-# ── NDVI MODIS (point par point avec fallback immédiat) ───────────────────────
+# ── NDVI MODIS ────────────────────────────────────────────────────────────────
 def _ndvi_seasonal(point_id: str) -> float:
     month = datetime.utcnow().month
     table = _NDVI_WET if 7 <= month <= 10 else _NDVI_DRY
@@ -418,7 +467,6 @@ def _modis_date() -> str:
 
 
 def _fetch_ndvi_one(lat: float, lon: float, timeout: float = 4.0) -> Optional[float]:
-    """NDVI MODIS pour un point. Timeout court pour ne pas bloquer."""
     date_str = _modis_date()
     url = (
         f"https://modis.ornl.gov/rst/api/v1/MOD13Q1/subset"
@@ -443,80 +491,92 @@ def _fetch_ndvi_one(lat: float, lon: float, timeout: float = 4.0) -> Optional[fl
 
 # ── Chargement complet en thread de fond ─────────────────────────────────────
 def _run_loading():
-    """Thread de fond : météo → NDVI → estimation nuageuse → score → résultat."""
+    """
+    Thread de fond : météo → NDVI → [Sentinel-2] → estimation nuageuse → score.
+
+    Étapes :
+      1/4 : Météo Open-Meteo (21 points, cache 30 min)
+      2/4 : NDVI NASA MODIS (21 points, cache 24 h, fallback climatologique)
+      2.5 : Images Sentinel-2 si COPERNICUS_USER/PASSWORD définis
+      3/4 : Estimation couverture nuageuse (real_model ou simulated)
+      4/4 : Score agricole + assemblage final
+    """
     total = len(SENEGAL_GRID)
 
-    # Détecter si TF est disponible (une seule fois)
+    # ── Vérifications de disponibilité ────────────────────────────────────────
     tf_available = False
     try:
         import tensorflow  # noqa: F401
         tf_available = True
-        logger.info("TensorFlow détecté — modèle U-Net TF disponible (entrée synthétique)")
+        logger.info("TensorFlow disponible")
     except ImportError:
+        logger.info("TensorFlow absent — estimateur proxy FFT sera utilisé")
+
+    fetcher       = SentinelImageFetcher()
+    sentinel_configured = fetcher.is_configured()
+    weights_exist = os.path.exists(_UNET_WEIGHTS_PATH)
+
+    if sentinel_configured:
+        logger.info("SentinelImageFetcher configuré — téléchargement Sentinel-2 actif")
+    else:
         logger.info(
-            "TensorFlow absent — estimateur proxy FFT sera utilisé pour la couverture nuageuse. "
-            "processing_mode = 'simulated'"
+            "SentinelImageFetcher non configuré "
+            "(COPERNICUS_USER/PASSWORD absents) — mode simulated"
         )
 
-    model_status = {
-        "mode":        "simulated",   # toujours simulated avec les ressources actuelles
-        "tf_available": tf_available,
-        "real_images":  False,        # TODO: passer à True quand de vraies images sont fournies
-        "note": (
-            "Modèle U-Net TF disponible (entrée synthétique)"
-            if tf_available else
-            "Estimateur proxy FFT — TensorFlow absent. "
-            "Installer TF et fournir de vraies images satellite pour activer la vraie segmentation."
-        ),
-    }
+    if weights_exist:
+        logger.info("Poids U-Net pré-entraînés trouvés: %s", _UNET_WEIGHTS_PATH)
+    else:
+        logger.info("Poids U-Net non trouvés (%s)", _UNET_WEIGHTS_PATH)
 
     _upd(
         status="loading", progress=0, step_index=0, total_steps=4 + total,
-        log=[], data=[], error=None, started_at=datetime.utcnow().isoformat() + "Z",
-        model_status=model_status, pipeline_version=PIPELINE_VERSION,
+        log=[], data=[], error=None,
+        started_at=datetime.utcnow().isoformat() + "Z",
+        pipeline_version=PIPELINE_VERSION,
+        model_status={
+            "mode":            "unavailable",
+            "tf_available":    tf_available,
+            "real_images":     False,
+            "weights_loaded":  False,
+            "sentinel_configured": sentinel_configured,
+            "note":            "Chargement en cours...",
+        },
     )
-
-    cache = _load_cache()
-    now   = time.time()
 
     # ── Étape 1 : Météo ───────────────────────────────────────────────────────
     _log("Étape 1/4 — Récupération météo Open-Meteo (21 points)...", 5, 1)
     weather_error = False
     try:
-        if "weather" in cache and now - cache.get("weather_ts", 0) < CACHE_TTL_WX:
-            weather_grid = cache["weather"]
+        cached_wx = _cache.get("weather", ttl=CACHE_TTL_WX)
+        if cached_wx is not None:
+            weather_grid = cached_wx
             _log("Étape 1/4 — Météo depuis cache ✓", 10, 1)
         else:
             weather_grid = _fetch_weather_grid_raw()
-            cache["weather"]    = weather_grid
-            cache["weather_ts"] = now
-            _save_cache(cache)
+            _cache.set("weather", weather_grid, ttl=CACHE_TTL_WX, source="open-meteo", version=PIPELINE_VERSION)
             _log("Étape 1/4 — Météo Open-Meteo reçue ✓ (21 points)", 10, 1)
     except Exception as e:
-        logger.warning("Météo Open-Meteo inaccessible: %s — données par défaut utilisées", e)
+        logger.warning("Météo Open-Meteo inaccessible: %s", e)
         _log(f"Étape 1/4 — Météo : erreur ({e}), données par défaut", 10, 1)
         weather_grid  = {p["id"]: {} for p in SENEGAL_GRID}
         weather_error = True
 
-    # ── Étape 2 : NDVI NASA MODIS (point par point) ───────────────────────────
+    # ── Étape 2 : NDVI NASA MODIS ─────────────────────────────────────────────
     _log("Étape 2/4 — NDVI satellite NASA MODIS (MOD13Q1 250m)...", 12, 2)
     ndvi_grid:        Dict[str, float] = {}
-    ndvi_source_grid: Dict[str, str]   = {}  # "modis" | "climatological"
+    ndvi_source_grid: Dict[str, str]   = {}
 
-    if "ndvi" in cache and now - cache.get("ndvi_ts", 0) < CACHE_TTL_NDVI:
-        ndvi_grid = cache["ndvi"]
-        # Cache ne stocke pas les sources → on marque comme inconnu mais non-interpolé
+    cached_ndvi = _cache.get("ndvi", ttl=CACHE_TTL_NDVI)
+    if cached_ndvi is not None:
+        ndvi_grid        = cached_ndvi
         ndvi_source_grid = {pt["id"]: "cache" for pt in SENEGAL_GRID}
         _log("Étape 2/4 — NDVI depuis cache ✓", 40, 2)
     else:
-        modis_ok  = 0
-        modis_fb  = 0
+        modis_ok = modis_fb = 0
         for idx, pt in enumerate(SENEGAL_GRID):
-            pct = 12 + int((idx / total) * 28)  # 12% → 40%
-            _log(
-                f"Étape 2/4 — NDVI MODIS : {pt['name']} ({idx + 1}/{total})",
-                pct, 2,
-            )
+            pct = 12 + int((idx / total) * 28)
+            _log(f"Étape 2/4 — NDVI MODIS : {pt['name']} ({idx + 1}/{total})", pct, 2)
             ndvi = _fetch_ndvi_one(pt["lat"], pt["lon"], timeout=4.0)
             if ndvi is not None:
                 ndvi_grid[pt["id"]]        = ndvi
@@ -526,48 +586,106 @@ def _run_loading():
                 ndvi_grid[pt["id"]]        = _ndvi_seasonal(pt["id"])
                 ndvi_source_grid[pt["id"]] = "climatological"
                 modis_fb += 1
-            time.sleep(0.15)   # anti-rate-limit léger
+            time.sleep(0.15)
 
-        src = f"MODIS OK:{modis_ok}, fallback climatologique:{modis_fb}"
-        cache["ndvi"]    = ndvi_grid
-        cache["ndvi_ts"] = now
-        _save_cache(cache)
-        _log(f"Étape 2/4 — NDVI terminé ✓ ({src})", 40, 2)
+        _cache.set("ndvi", ndvi_grid, ttl=CACHE_TTL_NDVI, source="nasa-modis", version=PIPELINE_VERSION)
+        _log(f"Étape 2/4 — NDVI terminé ✓ (MODIS:{modis_ok} / fallback:{modis_fb})", 40, 2)
 
-    # ── Étape 3 : Estimation de la couverture nuageuse ────────────────────────
-    mode_label = "U-Net TF (synthétique)" if tf_available else "proxy FFT"
-    _log(f"Étape 3/4 — Estimation nuageuse ({mode_label})...", 42, 3)
+    # ── Étape 2.5 : Images Sentinel-2 (si configuré) ──────────────────────────
+    sentinel_images: Dict[str, Optional[np.ndarray]] = {}
+    if sentinel_configured and tf_available:
+        _log("Étape 2.5 — Images Sentinel-2 (Copernicus Data Space)...", 41, 2)
+        fetched_ok = 0
+        for idx, pt in enumerate(SENEGAL_GRID):
+            img = fetcher.fetch_for_point(pt["lat"], pt["lon"])
+            sentinel_images[pt["id"]] = img
+            if img is not None:
+                fetched_ok += 1
+        _log(
+            f"Étape 2.5 — Sentinel-2 : {fetched_ok}/{total} images disponibles",
+            42, 3,
+        )
+    else:
+        for pt in SENEGAL_GRID:
+            sentinel_images[pt["id"]] = None
+        reason = (
+            "TensorFlow absent" if not tf_available
+            else "COPERNICUS_USER/PASSWORD non définis"
+        )
+        logger.info("Étape 2.5 ignorée (%s) — mode simulated", reason)
+
+    has_real_images = any(img is not None for img in sentinel_images.values())
+
+    # ── Étape 3 : Estimation nuageuse ─────────────────────────────────────────
+    mode_desc = "Sentinel-2 + U-Net" if has_real_images else ("U-Net TF synthétique" if tf_available else "proxy FFT")
+    _log(f"Étape 3/4 — Estimation nuageuse ({mode_desc})...", 42, 3)
+
     cloud_results: Dict[str, dict] = {}
     for idx, pt in enumerate(SENEGAL_GRID):
-        pct = 42 + int((idx / total) * 28)  # 42% → 70%
-        _log(
-            f"Étape 3/4 — Nuages : {pt['name']} ({idx + 1}/{total})",
-            pct, 3,
-        )
+        pct = 42 + int((idx / total) * 28)
+        _log(f"Étape 3/4 — Nuages : {pt['name']} ({idx + 1}/{total})", pct, 3)
         w         = weather_grid.get(pt["id"], {})
         cloud_pct = float(w.get("cloud_cover") or 0)
-        cloud_results[pt["id"]] = estimate_cloud_cover(cloud_pct, pt["id"])
+        real_img  = sentinel_images.get(pt["id"])
+        cloud_results[pt["id"]] = estimate_cloud_cover(cloud_pct, pt["id"], real_image=real_img)
 
     _log("Étape 3/4 — Estimation nuageuse terminée ✓", 70, 3)
+
+    # ── Mise à jour du model_status ───────────────────────────────────────────
+    real_count = sum(
+        1 for r in cloud_results.values()
+        if r.get("processing_mode") == "real_model"
+    )
+    weights_used = any(
+        r.get("weights_loaded", False) for r in cloud_results.values()
+    )
+
+    if real_count > 0:
+        ms_mode = "real_model"
+        ms_note = (
+            f"Vraie segmentation satellite U-Net ({real_count}/{total} points) "
+            + ("avec poids entraînés." if weights_used else "— poids non entraînés (résultats approximatifs).")
+        )
+    elif tf_available:
+        ms_mode = "simulated"
+        ms_note = (
+            "TF disponible mais images Sentinel-2 non configurées. "
+            "Définir COPERNICUS_USER/PASSWORD pour le mode real_model."
+        )
+    else:
+        ms_mode = "simulated"
+        ms_note = (
+            "Estimateur proxy FFT — TensorFlow absent. "
+            "Installer TF + configurer Copernicus pour le mode real_model."
+        )
+
+    model_status = {
+        "mode":                ms_mode,
+        "tf_available":        tf_available,
+        "real_images":         has_real_images,
+        "weights_loaded":      weights_used,
+        "weights_path":        _UNET_WEIGHTS_PATH,
+        "weights_exist":       weights_exist,
+        "sentinel_configured": sentinel_configured,
+        "real_model_count":    real_count,
+        "total_points":        total,
+        "note":                ms_note,
+    }
 
     # ── Étape 4 : Score agricole + assemblage ─────────────────────────────────
     _log("Étape 4/4 — Calcul scores agricoles + assemblage...", 72, 4)
     results = []
     computed_at = datetime.utcnow().isoformat() + "Z"
+
     for idx, pt in enumerate(SENEGAL_GRID):
-        pct = 72 + int((idx / total) * 25)  # 72% → 97%
-        _log(
-            f"Étape 4/4 — Score : {pt['name']} ({idx + 1}/{total})",
-            pct, 4,
-        )
+        pct = 72 + int((idx / total) * 25)
+        _log(f"Étape 4/4 — Score : {pt['name']} ({idx + 1}/{total})", pct, 4)
         w           = weather_grid.get(pt["id"], {})
         ndvi        = float(ndvi_grid.get(pt["id"]) or _ndvi_seasonal(pt["id"]))
         ndvi_source = ndvi_source_grid.get(pt["id"], "unknown")
         score       = compute_agri_score(w, ndvi)
         cloud       = cloud_results.get(pt["id"], {})
-        data_quality = _build_data_quality(
-            w, ndvi_source, cloud, weather_error=(not w)
-        )
+        dq          = _build_data_quality(w, ndvi_source, cloud, weather_error=(not w))
 
         results.append({
             **pt,
@@ -576,7 +694,7 @@ def _run_loading():
             "ndvi_source":      ndvi_source,
             "cloud_analysis":   cloud,
             "agri_score":       score,
-            "data_quality":     data_quality,
+            "data_quality":     dq,
             "processing_mode":  cloud.get("processing_mode", "simulated"),
             "pipeline_version": PIPELINE_VERSION,
             "computed_at":      computed_at,
@@ -602,14 +720,16 @@ def start_loading(force: bool = False):
         if not force and status in ("loading", "done"):
             return
         if _loading_thread and _loading_thread.is_alive():
-            return   # déjà en cours
+            return
+        if force:
+            _cache.clear()
+            logger.info("Cache vidé (force reload)")
 
     t = threading.Thread(target=_run_loading, daemon=True, name="satellite-loader")
     _loading_thread = t
     t.start()
 
 
-# ── API publique ──────────────────────────────────────────────────────────────
 def get_senegal_full_data() -> List[dict]:
     """Retourne les données si prêtes, lance le chargement sinon."""
     s = get_state()

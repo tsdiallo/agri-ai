@@ -1,24 +1,67 @@
 #!/usr/bin/env python3
 """
-AgriAI - FastAPI Backend v2.1
+AgriAI - FastAPI Backend v2.2
 """
 
+import asyncio
+import json
 import logging
 import os
-import requests
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+import threading
+import time
+from collections import defaultdict
+from contextlib import asynccontextmanager
 from typing import Optional
+
+import requests
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from ollama import Client
+from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO, format="%(name)s | %(levelname)s | %(message)s")
 logger = logging.getLogger("api")
 
+# ── Rate limiter in-memory (pas de dépendance externe) ────────────────────────
+_rate_store: dict     = defaultdict(list)
+_rate_lock            = threading.Lock()
+CHAT_MAX_REQ          = int(os.getenv("CHAT_RATE_LIMIT", "10"))   # req/fenêtre
+CHAT_RATE_WINDOW      = float(os.getenv("CHAT_RATE_WINDOW", "60"))  # secondes
+
+
+def _is_rate_limited(client_ip: str) -> bool:
+    """
+    Vérifie si un client a dépassé la limite de requêtes pour /chat.
+    Implémentation sliding window en mémoire (se réinitialise au redémarrage).
+    Limite : CHAT_MAX_REQ requêtes par CHAT_RATE_WINDOW secondes (défaut: 10/min).
+    """
+    now = time.time()
+    with _rate_lock:
+        history = _rate_store[client_ip]
+        _rate_store[client_ip] = [t for t in history if now - t < CHAT_RATE_WINDOW]
+        if len(_rate_store[client_ip]) >= CHAT_MAX_REQ:
+            return True
+        _rate_store[client_ip].append(now)
+        return False
+
+
+# ── Lifespan (remplace @app.on_event("startup") déprécié) ────────────────────
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Charge les données satellite au démarrage du serveur."""
+    from satellite import start_loading
+    logger.info("Démarrage AgriAI — lancement du pipeline satellite...")
+    start_loading()
+    yield
+    # Pas de cleanup nécessaire — le thread satellite est daemon
+
+
 app = FastAPI(
     title="AgriAI API",
     description="API pour l'assistant agricole — couverture tout le Sénégal",
-    version="2.1.0",
+    version="2.2.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -40,17 +83,19 @@ SYSTEM_PROMPT = """Tu es AgriBot, un assistant agricole expert pour les farmers 
 Tu as accès aux données suivantes (avec indication de leur fiabilité) :
 - Météo en temps réel (température, précipitations, humidité, nuages) — source : Open-Meteo
 - Indice de végétation NDVI (état des cultures et du couvert végétal) — source : NASA MODIS
-- Couverture nuageuse estimée — source : mesure météo Open-Meteo (estimation, pas d'image satellite réelle)
+- Couverture nuageuse — source variable (voir processing_mode dans le contexte)
 - Score d'aptitude agricole par région — calcul basé sur les indicateurs ci-dessus
 
 IMPORTANT — Transparence sur les données :
-- La couverture nuageuse est une ESTIMATION basée sur la météo, pas une analyse d'image satellite.
+- La couverture nuageuse peut être une ESTIMATION basée sur la météo (pas une analyse d'image satellite).
+  Dans ce cas, processing_mode = "simulated" sera indiqué dans le contexte.
+- Si processing_mode = "real_model", une vraie image Sentinel-2 a été analysée.
 - Le NDVI peut être climatologique (valeur saisonnière) si les données MODIS sont indisponibles.
 - Sois honnête sur l'incertitude quand les données sont interpolées ou estimées.
-- Ne prétends pas avoir analysé des images satellite si ce n'est pas indiqué explicitement.
+- Ne prétends pas avoir analysé des images satellite si processing_mode = "simulated".
 
 Ton rôle :
-1. Répondre aux questions des farmers en français ou wolof
+1. Répondre aux questions des farmers en français, wolof ou anglais
 2. Donner des conseils pratiques adaptés au contexte local sénégalais
 3. Recommander les cultures selon la saison, la météo et le NDVI
 4. Alerter en cas de conditions dangereuses (canicule, sécheresse, pluies excessives)
@@ -78,18 +123,10 @@ class ChatRequest(BaseModel):
     longitude: Optional[float] = -17.4467
 
 
-# ── Démarrage : lancer le chargement satellite immédiatement ─────────────────
-@app.on_event("startup")
-def on_startup():
-    """Lance le chargement satellite dès le démarrage du serveur."""
-    from satellite import start_loading
-    start_loading()
-
-
 # ── Endpoints de base ─────────────────────────────────────────────────────────
 @app.get("/")
 def root():
-    return {"message": "AgriAI API v2.1 — Sénégal complet", "version": "2.1.0"}
+    return {"message": "AgriAI API v2.2 — Sénégal complet", "version": "2.2.0"}
 
 
 @app.get("/health")
@@ -144,7 +181,7 @@ def get_weather(city: str):
                 "cloud_cover":   "%",
                 "wind_speed":    "km/h",
             },
-            "source":        "Open-Meteo (ECMWF IFS)",
+            "source": "Open-Meteo (ECMWF IFS)",
         }
     except Exception as e:
         raise HTTPException(500, detail=str(e))
@@ -152,8 +189,21 @@ def get_weather(city: str):
 
 # ── Chat ──────────────────────────────────────────────────────────────────────
 @app.post("/chat")
-def chat(request: ChatRequest):
+def chat(http_request: Request, request: ChatRequest):
+    """
+    Chatbot agricole AgriBot.
+    Limité à CHAT_MAX_REQ requêtes par CHAT_RATE_WINDOW secondes par IP.
+    Le contexte inclut météo, NDVI, score agricole et données qualité.
+    """
+    client_ip = http_request.client.host if http_request.client else "unknown"
+    if _is_rate_limited(client_ip):
+        raise HTTPException(
+            429,
+            detail=f"Trop de requêtes — maximum {CHAT_MAX_REQ} par {int(CHAT_RATE_WINDOW)}s. Réessayez dans un moment.",
+        )
+
     try:
+        # ── Météo actuelle ────────────────────────────────────────────────────
         params = {
             "latitude": request.latitude, "longitude": request.longitude,
             "current": "temperature_2m,relative_humidity_2m,precipitation,cloud_cover",
@@ -161,58 +211,77 @@ def chat(request: ChatRequest):
         }
         cur = requests.get(OPEN_METEO_URL, params=params, timeout=10).json().get("current", {})
 
-        # Construire un contexte structuré pour le LLM
         weather_lines = [
             "=== Données météo actuelles (Open-Meteo) ===",
-            f"- Température    : {cur.get('temperature_2m', 'N/A')}°C",
-            f"- Humidité       : {cur.get('relative_humidity_2m', 'N/A')}%",
-            f"- Précipitations : {cur.get('precipitation', 'N/A')} mm",
-            f"- Couverture nuageuse : {cur.get('cloud_cover', 'N/A')}% (mesure météo agrégée)",
+            f"- Température         : {cur.get('temperature_2m', 'N/A')}°C",
+            f"- Humidité            : {cur.get('relative_humidity_2m', 'N/A')}%",
+            f"- Précipitations      : {cur.get('precipitation', 'N/A')} mm",
+            f"- Couverture nuageuse : {cur.get('cloud_cover', 'N/A')}%",
         ]
 
-        # Enrichir avec les données du pipeline satellite si disponibles
-        ndvi_ctx = ""
+        # ── Enrichissement depuis le pipeline satellite (si disponible) ────────
+        ndvi_ctx  = ""
         score_ctx = ""
         try:
-            from satellite import get_senegal_full_data
+            from satellite import get_senegal_full_data, _ndvi_seasonal
             points = get_senegal_full_data()
+
             if points:
-                # Trouver le point le plus proche par distance approximative
+                # Point le plus proche par distance Manhattan approx.
                 best = min(
                     points,
-                    key=lambda p: (p["lat"] - request.latitude) ** 2 + (p["lon"] - request.longitude) ** 2,
+                    key=lambda p: abs(p["lat"] - request.latitude) + abs(p["lon"] - request.longitude),
                 )
-                ndvi   = best.get("ndvi")
-                source = best.get("ndvi_source", "unknown")
-                score  = best.get("agri_score", {})
-                cloud  = best.get("cloud_analysis", {})
-                dq     = best.get("data_quality", {})
+                ndvi        = best.get("ndvi")
+                ndvi_source = best.get("ndvi_source", "unknown")
+                score       = best.get("agri_score", {})
+                cloud       = best.get("cloud_analysis", {})
+                dq          = best.get("data_quality", {})
+                flags       = dq.get("flags", []) if dq else []
 
-                ndvi_note = " (valeur climatologique saisonnière)" if source == "climatological" else " (NASA MODIS)"
+                ndvi_note = {
+                    "modis":          " (NASA MODIS, mesuré)",
+                    "climatologique": " (valeur saisonnière — MODIS indisponible)",
+                    "cache":          " (NASA MODIS, depuis cache)",
+                }.get(ndvi_source, "")
+
                 ndvi_ctx = (
-                    f"\n=== Végétation / NDVI — {best['name']} ===\n"
-                    f"- NDVI : {ndvi}{ndvi_note}\n"
-                    f"- Nuages (mode) : {cloud.get('category', 'N/A')} "
-                    f"[{cloud.get('processing_mode', 'simulated')} — {cloud.get('source', '')}]"
+                    f"\n=== Végétation / NDVI — {best['name']} ({best['region']}) ==="
+                    f"\n- NDVI : {ndvi}{ndvi_note}"
+                    f"\n- Nuages (analyse) : {cloud.get('category', 'N/A')}"
+                    f"  [mode: {cloud.get('processing_mode', 'simulated')}]"
+                )
+                if score:
+                    score_ctx = (
+                        f"\n=== Score agricole — {best['name']} ==="
+                        f"\n- Score global  : {score.get('score', 'N/A')}/100 ({score.get('label', '')})"
+                        f"\n- Conseil       : {score.get('advice', '')}"
+                        f"\n- Décomposition : temp={score.get('breakdown', {}).get('temperature','?')},"
+                        f" humid={score.get('breakdown', {}).get('humidity','?')},"
+                        f" pluie={score.get('breakdown', {}).get('rain','?')},"
+                        f" nuages={score.get('breakdown', {}).get('clouds','?')},"
+                        f" ndvi={score.get('breakdown', {}).get('ndvi','?')}"
+                    )
+                    if flags:
+                        score_ctx += f"\n- Avertissements qualité : {', '.join(flags)}"
+
+            else:
+                # Satellite pas encore chargé → NDVI saisonnier de fallback
+                from satellite import _ndvi_seasonal
+                fallback_ndvi = _ndvi_seasonal("dakar")
+                ndvi_ctx = (
+                    f"\n=== Végétation (données satellite en cours de chargement) ==="
+                    f"\n- NDVI estimé (fallback saisonnier) : {fallback_ndvi}"
+                    f"\n- Note : les données satellite se chargent en arrière-plan."
                 )
 
-                if score:
-                    flags = dq.get("flags", []) if dq else []
-                    score_ctx = (
-                        f"\n=== Score agricole — {best['name']} ===\n"
-                        f"- Score global   : {score.get('score', 'N/A')}/100 ({score.get('label', '')})\n"
-                        f"- Conseil        : {score.get('advice', '')}\n"
-                        f"- Détail         : température={score.get('breakdown', {}).get('temperature', '?')}, "
-                        f"humidité={score.get('breakdown', {}).get('humidity', '?')}, "
-                        f"NDVI={score.get('breakdown', {}).get('ndvi', '?')}\n"
-                        + (f"- Avertissements : {', '.join(flags)}" if flags else "")
-                    )
         except Exception as e:
             logger.debug("Enrichissement contexte chat impossible: %s", e)
 
+        # ── Construction du prompt ────────────────────────────────────────────
         lang_instr = {
             "fr": "Réponds en français.",
-            "wo": "Réponds en wolof (tu peux utiliser le français si nécessaire).",
+            "wo": "Réponds en wolof (tu peux utiliser le français si nécessaire pour les termes techniques).",
             "en": "Answer in English.",
         }.get(request.lang, "Réponds en français.")
 
@@ -234,6 +303,8 @@ def chat(request: ChatRequest):
                 "cloud_cover": cur.get("cloud_cover"),
             },
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, detail=str(e))
 
@@ -291,23 +362,19 @@ def recommend(city: str):
 
 @app.get("/senegal/status")
 def senegal_status():
-    """
-    Retourne l'état du chargement satellite en temps réel.
-    Pollé par le frontend.
-    """
+    """Retourne l'état du chargement satellite en temps réel."""
     from satellite import get_state, start_loading, PIPELINE_VERSION
     state = get_state()
-    # Si idle, démarrer
     if state["status"] == "idle":
         start_loading()
         state = get_state()
     return {
-        "status":           state["status"],       # idle | loading | done | error
-        "progress":         state["progress"],     # 0-100
+        "status":           state["status"],
+        "progress":         state["progress"],
         "step":             state["step"],
         "step_index":       state["step_index"],
         "total_steps":      state.get("total_steps", 4),
-        "log":              state["log"][-8:],     # dernières 8 lignes pour le frontend
+        "log":              state["log"][-8:],
         "point_count":      len(state["data"]),
         "started_at":       state["started_at"],
         "done_at":          state["done_at"],
@@ -317,12 +384,69 @@ def senegal_status():
     }
 
 
+@app.get("/senegal/stream")
+async def senegal_stream():
+    """
+    Server-Sent Events (SSE) pour le suivi du chargement satellite.
+    Alternative au polling — le frontend peut utiliser EventSource.
+
+    Événements :
+      - data: {...} toutes les ~1.5 s tant que status != done/error
+      - Ferme automatiquement quand le chargement est terminé ou en erreur.
+
+    Exemple frontend :
+      const es = new EventSource('/senegal/stream');
+      es.onmessage = e => updateUI(JSON.parse(e.data));
+      es.onerror   = () => es.close();
+    """
+    from satellite import get_state, start_loading, PIPELINE_VERSION
+
+    async def event_generator():
+        state = get_state()
+        if state["status"] == "idle":
+            start_loading()
+
+        last_progress = -1
+        while True:
+            state = get_state()
+            progress = state["progress"]
+
+            # Envoyer seulement si changement (économise la bande passante)
+            if progress != last_progress or state["status"] in ("done", "error"):
+                payload = {
+                    "status":           state["status"],
+                    "progress":         state["progress"],
+                    "step":             state["step"],
+                    "step_index":       state["step_index"],
+                    "log":              state["log"][-4:],
+                    "point_count":      len(state["data"]),
+                    "model_status":     state.get("model_status", {}),
+                    "pipeline_version": state.get("pipeline_version", PIPELINE_VERSION),
+                    "done_at":          state.get("done_at"),
+                    "error":            state.get("error"),
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
+                last_progress = progress
+
+            if state["status"] in ("done", "error"):
+                break
+
+            await asyncio.sleep(1.5)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control":    "no-cache",
+            "X-Accel-Buffering": "no",   # désactive le buffer nginx pour SSE
+            "Connection":        "keep-alive",
+        },
+    )
+
+
 @app.get("/senegal/map")
 def senegal_map():
-    """
-    Données complètes (21 points). Retourne immédiatement depuis le cache
-    si disponible, sinon lance le chargement en fond et retourne un statut.
-    """
+    """Données complètes (21 points). Cache si disponible, sinon lance le chargement."""
     from satellite import get_state, start_loading, PIPELINE_VERSION
     state = get_state()
 
@@ -337,15 +461,18 @@ def senegal_map():
             "model_status":     model_status,
             "processing_mode":  model_status.get("mode", "simulated"),
             "sources": {
-                "weather": "Open-Meteo ECMWF IFS (données météo assimilées)",
-                "ndvi":    "NASA MODIS MOD13Q1 250m, composite 16 jours (ORNL) — fallback climatologique si indisponible",
+                "weather": "Open-Meteo ECMWF IFS",
+                "ndvi":    "NASA MODIS MOD13Q1 250m — fallback climatologique si indisponible",
                 "clouds":  (
-                    "Estimation proxy FFT basée sur mesure météo Open-Meteo (pas de vraie segmentation satellite). "
-                    "processing_mode = simulated"
+                    "Sentinel-2 L2A + U-Net TF (real_model)"
+                    if model_status.get("mode") == "real_model"
+                    else "Estimation proxy FFT (simulated) — mesure météo Open-Meteo"
                 ),
             },
             "warnings": [
-                "La couverture nuageuse est une estimation météo, pas une analyse d'image satellite.",
+                "La couverture nuageuse est une estimation météo, pas une analyse d'image satellite."
+                if model_status.get("mode") != "real_model"
+                else None,
                 "Le NDVI peut être une valeur climatologique saisonnière si MODIS est indisponible.",
             ],
         }
@@ -361,10 +488,10 @@ def senegal_map():
 
 @app.post("/senegal/reload")
 def senegal_reload():
-    """Force un rechargement complet (vide le cache)."""
+    """Force un rechargement complet (vide le cache SQLite et relance le pipeline)."""
     from satellite import start_loading
     start_loading(force=True)
-    return {"message": "Rechargement lancé"}
+    return {"message": "Rechargement lancé — cache vidé"}
 
 
 @app.get("/senegal/weather")
@@ -373,7 +500,12 @@ def senegal_weather():
     state = get_state()
     if state["status"] != "done":
         raise HTTPException(503, detail="Données en cours de chargement")
-    return {"points": [{"id": p["id"], "name": p["name"], "weather": p.get("weather", {})} for p in state["data"]]}
+    return {
+        "points": [
+            {"id": p["id"], "name": p["name"], "weather": p.get("weather", {})}
+            for p in state["data"]
+        ]
+    }
 
 
 @app.get("/analyze")
@@ -399,8 +531,7 @@ def analyze_point(lat: float, lon: float):
         ndvi        = ndvi_raw if ndvi_raw is not None else _ndvi_seasonal(f"{lat},{lon}")
         ndvi_source = "modis" if ndvi_raw is not None else "climatological"
         cloud_pct   = float(cur.get("cloud_cover") or 0)
-        point_id    = f"{lat},{lon}"
-        cloud       = estimate_cloud_cover(cloud_pct, point_id)
+        cloud       = estimate_cloud_cover(cloud_pct, f"{lat},{lon}")
         score       = compute_agri_score(weather, ndvi)
 
         warnings = []
@@ -436,80 +567,135 @@ def analyze_point(lat: float, lon: float):
 
 @app.get("/models/status")
 def models_status():
-    """
-    Retourne l'état de tous les modèles ML utilisés.
-    Utile pour le monitoring et la transparence produit.
-    """
+    """État de tous les modèles ML et des sources de données."""
     from satellite import get_model_status, PIPELINE_VERSION
+    from image_fetcher import SentinelImageFetcher
 
-    cloud_model = get_model_status()
-    tf_available = cloud_model.get("tf_available", False)
+    cloud_model     = get_model_status()
+    fetcher_status  = SentinelImageFetcher().status()
+    tf_available    = cloud_model.get("tf_available", False)
+    mode            = cloud_model.get("mode", "unavailable")
 
     return {
         "pipeline_version": PIPELINE_VERSION,
         "models": {
             "cloud_estimator": {
-                "name":        "Cloud Cover Estimator",
-                "mode":        cloud_model.get("mode", "unavailable"),
-                "tf_available": tf_available,
-                "real_images":  cloud_model.get("real_images", False),
-                "note":         cloud_model.get("note", ""),
+                "name":          "Cloud Cover Estimator",
+                "mode":          mode,
+                "tf_available":  tf_available,
+                "real_images":   cloud_model.get("real_images", False),
+                "weights_loaded": cloud_model.get("weights_loaded", False),
+                "weights_exist": cloud_model.get("weights_exist", False),
+                "weights_path":  cloud_model.get("weights_path", ""),
+                "real_model_count": cloud_model.get("real_model_count", 0),
+                "total_points":  cloud_model.get("total_points", 21),
+                "note":          cloud_model.get("note", ""),
                 "description": (
-                    "Estimateur proxy FFT (pas de vraie segmentation satellite). "
+                    "Vraie segmentation satellite Sentinel-2 + U-Net TF."
+                    if mode == "real_model" else
+                    "Estimateur proxy FFT — pas de vraie segmentation satellite. "
                     "Basé sur la mesure météo Open-Meteo."
-                    if not tf_available else
-                    "Modèle U-Net TF disponible mais entrée synthétique. "
-                    "Nécessite de vraies images satellite pour le mode real_model."
                 ),
                 "upgrade_path": (
-                    "Pour activer le mode real_model : "
-                    "(1) installer TensorFlow, "
-                    "(2) fournir de vraies images Sentinel-2 / Landsat, "
-                    "(3) entraîner ou charger des poids pré-entraînés (models/unet.py)."
+                    "Pour activer real_model :\n"
+                    "  1. pip install tensorflow Pillow\n"
+                    "  2. Définir COPERNICUS_USER + COPERNICUS_PASSWORD\n"
+                    "  3. Entraîner le modèle (voir models/unet.py) ou fournir des poids\n"
+                    "  4. POST /senegal/reload"
                 ),
+                "sentinel_fetcher": fetcher_status,
             },
         },
         "data_sources": {
-            "weather":    {"name": "Open-Meteo", "status": "active", "type": "observation"},
-            "ndvi":       {"name": "NASA MODIS MOD13Q1", "status": "active", "type": "satellite", "fallback": "climatological"},
-            "satellite_images": {
-                "name":   "Sentinel-2 / Landsat",
-                "status": "not_configured",
-                "note":   "Aucune image satellite réelle configurée. Nécessaire pour la vraie segmentation nuageuse.",
+            "weather": {
+                "name":   "Open-Meteo",
+                "status": "active",
+                "type":   "observation",
+                "url":    "https://api.open-meteo.com",
             },
+            "ndvi": {
+                "name":     "NASA MODIS MOD13Q1",
+                "status":   "active",
+                "type":     "satellite",
+                "fallback": "climatological",
+                "url":      "https://modis.ornl.gov",
+            },
+            "satellite_images": {
+                "name":   "Sentinel-2 L2A (Copernicus CDSE)",
+                "status": "configured" if fetcher_status.get("configured") else "not_configured",
+                "type":   "satellite",
+                "note":   fetcher_status.get("note", ""),
+                "url":    "https://dataspace.copernicus.eu",
+            },
+        },
+        "cache": {
+            "backend": "SQLite",
+            "note":    "Cache local SQLite (WAL mode, thread-safe)",
         },
     }
 
 
 @app.get("/sources/status")
 def sources_status():
-    """Retourne l'état de disponibilité des sources de données externes."""
+    """Vérifie la disponibilité des sources de données externes."""
     sources = {}
 
-    # Open-Meteo
     try:
         r = requests.get(
             "https://api.open-meteo.com/v1/forecast",
             params={"latitude": 14.69, "longitude": -17.44, "current": "temperature_2m"},
             timeout=5,
         )
-        sources["open_meteo"] = {"status": "ok" if r.status_code == 200 else "error", "http_code": r.status_code}
+        sources["open_meteo"] = {
+            "status": "ok" if r.status_code == 200 else "error",
+            "http_code": r.status_code,
+        }
     except Exception as e:
         sources["open_meteo"] = {"status": "error", "detail": str(e)}
 
-    # NASA MODIS ORNL
     try:
         r = requests.get(
             "https://modis.ornl.gov/rst/api/v1/MOD13Q1/subset",
-            params={"latitude": 14.69, "longitude": -17.44, "startDate": "A2026001", "endDate": "A2026001"},
+            params={
+                "latitude": 14.69, "longitude": -17.44,
+                "startDate": "A2026001", "endDate": "A2026001",
+            },
             timeout=6,
         )
-        sources["nasa_modis"] = {"status": "ok" if r.status_code == 200 else "degraded", "http_code": r.status_code}
+        sources["nasa_modis"] = {
+            "status":    "ok" if r.status_code == 200 else "degraded",
+            "http_code": r.status_code,
+        }
     except Exception as e:
         sources["nasa_modis"] = {"status": "error", "detail": str(e)}
 
+    # Copernicus (catalogue public, sans auth)
+    try:
+        r = requests.get(
+            "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
+            params={"$top": 0},
+            timeout=6,
+        )
+        sources["copernicus_catalog"] = {
+            "status":    "ok" if r.status_code == 200 else "degraded",
+            "http_code": r.status_code,
+            "note":      "Catalogue accessible — authentification requise pour le téléchargement",
+        }
+    except Exception as e:
+        sources["copernicus_catalog"] = {"status": "error", "detail": str(e)}
+
     overall = "ok" if all(s["status"] == "ok" for s in sources.values()) else "degraded"
     return {"overall": overall, "sources": sources}
+
+
+@app.get("/cache/info")
+def cache_info():
+    """Informations sur le cache SQLite (pour monitoring/debug)."""
+    from cache_store import CacheStore
+    import os
+    from satellite import _CACHE_DB_PATH
+    store = CacheStore(_CACHE_DB_PATH)
+    return store.info()
 
 
 if __name__ == "__main__":

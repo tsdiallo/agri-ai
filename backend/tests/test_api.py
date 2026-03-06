@@ -16,7 +16,7 @@ class TestRoot:
 
     def test_root_version(self, client):
         response = client.get("/")
-        assert response.json()["version"] == "2.1.0"
+        assert response.json()["version"] == "2.2.0"
 
 
 class TestHealth:
