@@ -16,7 +16,7 @@ class TestRoot:
 
     def test_root_version(self, client):
         response = client.get("/")
-        assert response.json()["version"] == "1.0.0"
+        assert response.json()["version"] == "2.1.0"
 
 
 class TestHealth:
@@ -77,6 +77,12 @@ class TestWeather:
         assert "units" in data
         assert data["units"]["temperature"] == "°C"
         assert data["units"]["humidity"] == "%"
+
+    def test_weather_source_presente(self, client, mock_weather_api):
+        response = client.get("/weather/dakar")
+        data = response.json()
+        assert "source" in data
+        assert "Open-Meteo" in data["source"]
 
     def test_weather_case_insensitive(self, client, mock_weather_api):
         response = client.get("/weather/DAKAR")
@@ -156,3 +162,56 @@ class TestRecommend:
             assert "culture" in rec
             assert "reason" in rec
             assert "advice" in rec
+
+
+class TestModelsStatus:
+    def test_models_status_endpoint(self, client):
+        response = client.get("/models/status")
+        assert response.status_code == 200
+        data = response.json()
+        assert "pipeline_version" in data
+        assert "models" in data
+        assert "cloud_estimator" in data["models"]
+
+    def test_cloud_estimator_mode(self, client):
+        response = client.get("/models/status")
+        cloud = response.json()["models"]["cloud_estimator"]
+        assert "mode" in cloud
+        assert cloud["mode"] in ("simulated", "real_model", "unavailable")
+
+    def test_models_status_data_sources(self, client):
+        response = client.get("/models/status")
+        data = response.json()
+        assert "data_sources" in data
+        assert "weather" in data["data_sources"]
+        assert "ndvi" in data["data_sources"]
+
+
+class TestAnalyze:
+    def test_analyze_retourne_processing_mode(self, client, mock_weather_api):
+        response = client.get("/analyze", params={"lat": 14.6925, "lon": -17.4467})
+        assert response.status_code == 200
+        data = response.json()
+        assert "processing_mode" in data
+        assert data["processing_mode"] in ("simulated", "real_model", "unavailable")
+
+    def test_analyze_retourne_warnings(self, client, mock_weather_api):
+        response = client.get("/analyze", params={"lat": 14.6925, "lon": -17.4467})
+        assert response.status_code == 200
+        data = response.json()
+        assert "warnings" in data
+        assert isinstance(data["warnings"], list)
+
+    def test_analyze_retourne_ndvi_source(self, client, mock_weather_api):
+        response = client.get("/analyze", params={"lat": 14.6925, "lon": -17.4467})
+        assert response.status_code == 200
+        data = response.json()
+        assert "ndvi_source" in data
+        assert data["ndvi_source"] in ("modis", "climatological")
+
+    def test_analyze_retourne_confidence(self, client, mock_weather_api):
+        response = client.get("/analyze", params={"lat": 14.6925, "lon": -17.4467})
+        assert response.status_code == 200
+        data = response.json()
+        assert "confidence" in data
+        assert 0.0 <= data["confidence"] <= 1.0

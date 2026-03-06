@@ -237,7 +237,7 @@
       <div class="steps-row">
         <div class="step-chip" id="chip1">1. Météo Open-Meteo</div>
         <div class="step-chip" id="chip2">2. NDVI NASA MODIS</div>
-        <div class="step-chip" id="chip3">3. U-Net analyse</div>
+        <div class="step-chip" id="chip3">3. Estimation nuages</div>
         <div class="step-chip" id="chip4">4. Score agricole</div>
       </div>
 
@@ -245,7 +245,7 @@
       <div class="prog-log" id="progLog"></div>
 
       <div class="prog-source">
-        Sources : Open-Meteo (ECMWF) · NASA MODIS MOD13Q1 250m · U-Net numpy/FFT
+        Sources : Open-Meteo (ECMWF) · NASA MODIS MOD13Q1 250m · Estimation nuageuse (proxy, simulé)
       </div>
 
       <button id="reloadBtn" onclick="forceReload()">🔄 Relancer</button>
@@ -325,13 +325,20 @@ function makeIcon(color, size = 15) {
 }
 
 function buildPopup(pt) {
-  const w = pt.weather || {}, s = pt.agri_score || {}, cl = pt.cloud_analysis || {};
-  const ndvi  = pt.ndvi ?? null;
-  const temp  = w.temperature != null ? w.temperature.toFixed(1) : '--';
-  const nPct  = ndvi != null ? Math.round(ndvi * 100) : 0;
-  const sCol  = scoreColor(s.score ?? 50);
-  const nCol  = ndviColor(ndvi);
-  const unet  = cl.source || '';
+  const w  = pt.weather || {}, s = pt.agri_score || {}, cl = pt.cloud_analysis || {};
+  const dq = pt.data_quality || {};
+  const ndvi     = pt.ndvi ?? null;
+  const temp     = w.temperature != null ? w.temperature.toFixed(1) : '--';
+  const nPct     = ndvi != null ? Math.round(ndvi * 100) : 0;
+  const sCol     = scoreColor(s.score ?? 50);
+  const nCol     = ndviColor(ndvi);
+  const mode     = cl.processing_mode || 'simulated';
+  const modeTag  = mode === 'simulated' ? '⚠️ simulé' : '✅ modèle réel';
+  const ndviSrc  = pt.ndvi_source === 'climatological' ? ' (climatologique)' : pt.ndvi_source === 'modis' ? ' (MODIS)' : '';
+  const flags    = dq.flags || [];
+  const flagHtml = flags.length
+    ? `<div class="unet-tag" style="color:#e57373">⚠️ ${flags.join(' · ')}</div>`
+    : '';
   return `<div class="wp">
     <h3>${pt.name} <small style="color:#81c784;font-size:.68rem">${pt.region}</small></h3>
     <div class="temp">${wxEmoji(w.weather_code)} ${temp}°C</div>
@@ -339,11 +346,12 @@ function buildPopup(pt) {
     <div class="row">🌧️ Précip.  : ${w.precipitation ?? '--'} mm</div>
     <div class="row">☁️ Nuages   : ${w.cloud_cover ?? '--'}% — ${cl.category ?? ''}</div>
     <div class="row">🌬️ Vent     : ${w.wind_speed ?? '--'} km/h</div>
-    <div class="row" style="margin-top:7px">🛰️ <strong>NDVI</strong> : ${ndvi ?? '--'}</div>
+    <div class="row" style="margin-top:7px">🛰️ <strong>NDVI</strong> : ${ndvi ?? '--'}${ndviSrc}</div>
     <div class="ndvi-bar"><div class="ndvi-fill" style="width:${nPct}%;background:${nCol}"></div></div>
     <span class="sbadge" style="background:${sCol}">Score : ${s.score ?? '--'}/100 — ${s.label ?? ''}</span>
     <div class="row" style="font-style:italic;margin-top:3px">${s.advice ?? ''}</div>
-    <div class="unet-tag">⚙️ ${unet}</div>
+    <div class="unet-tag">☁️ Nuages : ${modeTag} — ${cl.source || 'Open-Meteo'}</div>
+    ${flagHtml}
     <button class="ask-btn" onclick="askCity('${pt.name}','${temp}','${ndvi}')">💬 Demander des conseils</button>
   </div>`;
 }
@@ -405,7 +413,7 @@ function renderLegend() {
       `<div class="leg-row"><div class="leg-dot" style="background:${c}"></div>${t}</div>`
     ).join('');
 
-  src.innerHTML = 'Sources : Open-Meteo (ECMWF) · NASA MODIS · U-Net numpy/FFT';
+  src.innerHTML = 'Sources : Open-Meteo (ECMWF) · NASA MODIS · Estimation nuageuse (proxy simulé)';
 }
 
 // ── PROGRESSION : polling toutes les 500 ms ───────────────────────────────────
@@ -437,6 +445,15 @@ async function pollStatus() {
       logEl.scrollTop = logEl.scrollHeight;
     }
 
+    // Afficher le mode du modèle si disponible
+    if (s.model_status && s.model_status.mode) {
+      const modeEl = document.getElementById('progSource');
+      if (modeEl) {
+        const mode = s.model_status.mode;
+        modeEl.textContent = `Mode nuages : ${mode} — ${s.model_status.note || ''}`;
+      }
+    }
+
     if (s.status === 'done') {
       // Masquer la progression et afficher la carte
       stopPoll();
@@ -462,7 +479,7 @@ function stopPoll() {
 
 function startPoll() {
   if (pollTimer) return;
-  pollTimer = setInterval(pollStatus, 500);
+  pollTimer = setInterval(pollStatus, 1500);
 }
 
 async function loadMapData() {
